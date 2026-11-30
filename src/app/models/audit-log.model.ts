@@ -20,6 +20,7 @@ export interface AuditLog {
 export interface AuditLogResponse {
   id: number;
   actorId: string | null;
+  actorName?: string | null;
   action: string;
   entityType: string;
   entityId: string | null;

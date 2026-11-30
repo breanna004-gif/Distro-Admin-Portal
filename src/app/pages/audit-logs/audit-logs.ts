@@ -94,9 +94,11 @@ export class AuditLogs implements OnInit {
 
       userId: log.actorId ?? undefined,
 
-      userName: log.actorId
-        ? log.actorId
-        : 'System',
+      userName: log.actorName && log.actorName.trim()
+        ? log.actorName.trim()
+        : log.actorId
+          ? log.actorId
+          : 'System',
 
       action: log.action || 'UNKNOWN',
 
@@ -108,7 +110,9 @@ export class AuditLogs implements OnInit {
 
       ipAddress: log.ipAddress ?? undefined,
 
-      status: 'UNKNOWN',
+      status: metadata && (metadata['status'] === 'SUCCESS' || metadata['status'] === 'FAILED')
+        ? metadata['status']
+        : 'UNKNOWN',
 
       createdAt: log.createdAt
         ? new Date(log.createdAt).toLocaleString()
