@@ -55,7 +55,7 @@ export class ThemeService {
     const favicon = document.getElementById('app-favicon');
     favicon?.setAttribute(
       'href',
-      isDark ? '/logiflow-logo-dark.svg' : '/logiflow-logo-light.svg'
+      '/mydistro-mark.jpg'
     );
 
     localStorage.setItem(

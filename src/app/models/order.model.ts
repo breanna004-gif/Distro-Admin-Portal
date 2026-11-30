@@ -22,9 +22,14 @@ export interface Order {
     | 'PENDING'
     | 'CONFIRMED'
     | 'PROCESSING'
+    | 'READY_TO_PACK'
+    | 'AWAITING_DISPATCH'
+    | 'IN_TRANSIT'
     | 'SHIPPED'
     | 'DELIVERED'
-    | 'CANCELLED';
+    | 'CANCELLED'
+    | 'FAILED'
+    | 'REFUNDED';
 
   paymentStatus:
     | 'PENDING'

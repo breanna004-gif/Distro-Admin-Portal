@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { Payment } from '../models/payment.model';
 
@@ -56,6 +56,34 @@ export class PaymentsService {
 
   private http = inject(HttpClient);
 
+  private withCustomerNames(payments: Payment[]): Observable<Payment[]> {
+    if (payments.length === 0) {
+      return of(payments);
+    }
+    return forkJoin(payments.map(payment => this.withCustomerName(payment)));
+  }
+
+  private withCustomerName(payment: Payment): Observable<Payment> {
+    if (payment.customerName?.trim() || !payment.orderId) {
+      return of(payment);
+    }
+    return this.http.get<{ customerId?: string }>(`/api/v1/orders/${payment.orderId}`).pipe(
+      switchMap(order => {
+        if (!order.customerId) {
+          return of(payment);
+        }
+        return this.http.get<{ fullName?: string }>(`/api/admin/users/${order.customerId}`).pipe(
+          map(user => ({
+            ...payment,
+            customerName: user.fullName?.trim() || payment.customerName
+          })),
+          catchError(() => of(payment))
+        );
+      }),
+      catchError(() => of(payment))
+    );
+  }
+
   private readonly apiUrl = '/api/v1/admin/payments';
 
 
@@ -94,6 +122,14 @@ export class PaymentsService {
           ...response,
           content: (response.content ?? []).map(displayPayment)
         };
+      }),
+      switchMap(response => {
+        if (Array.isArray(response)) {
+          return this.withCustomerNames(response);
+        }
+        return this.withCustomerNames(response.content).pipe(
+          map(content => ({ ...response, content }))
+        );
       })
     );
 
@@ -110,7 +146,11 @@ export class PaymentsService {
 
     return this.http.get<PaymentApiRow>(
       `${this.apiUrl}/${paymentId}`
-    ).pipe(map(displayPayment));
+    ).pipe(
+      map(displayPayment),
+      switchMap(payment => this.withCustomerNames([payment])),
+      map(payments => payments[0])
+    );
 
   }
 

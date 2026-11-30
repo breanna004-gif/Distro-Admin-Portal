@@ -821,6 +821,17 @@ tbody tr:last-child td {
   line-height: 1.5;
 }
 
+.driver-note {
+  margin: 18px 26px 0;
+  padding: 11px 12px;
+  border: 1px solid rgba(22, 163, 74, 0.28);
+  border-radius: 9px;
+  background: rgba(22, 163, 74, 0.08);
+  color: var(--text-primary, #14532d);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .modal-error svg {
   width: 16px;
   height: 16px;
