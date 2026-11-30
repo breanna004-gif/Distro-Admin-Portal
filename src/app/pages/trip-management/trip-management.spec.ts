@@ -12,7 +12,7 @@ describe('TripManagement', () => {
   let tripService: {
     getTrips: ReturnType<typeof vi.fn>;
     createTrip: ReturnType<typeof vi.fn>;
-    updateTripDriver: ReturnType<typeof vi.fn>;
+    assignDriver: ReturnType<typeof vi.fn>;
     deleteTrip: ReturnType<typeof vi.fn>;
   };
 
@@ -20,7 +20,7 @@ describe('TripManagement', () => {
     tripService = {
       getTrips: vi.fn().mockReturnValue(of([])),
       createTrip: vi.fn().mockReturnValue(of({ id: 'trip-1' })),
-      updateTripDriver: vi.fn().mockReturnValue(of({})),
+      assignDriver: vi.fn().mockReturnValue(of({})),
       deleteTrip: vi.fn().mockReturnValue(of(undefined))
     };
 
@@ -124,19 +124,22 @@ describe('TripManagement', () => {
       fullName: 'Replacement Driver',
       status: 'APPROVED'
     } as TripManagement['drivers'][number]];
-    tripService.updateTripDriver.mockReturnValue(of({
+    const updatedTrip = {
       ...trip,
       driverId: 'driver-new',
       driverName: 'Replacement Driver'
-    }));
+    };
+    tripService.assignDriver.mockReturnValue(of(updatedTrip));
+    tripService.getTrips.mockReturnValue(of([updatedTrip]));
 
     component.openDetails(trip);
-    component.reassignmentDriverId = 'driver-new';
-    component.reassignDriver();
+    component.replacementDriverId = 'driver-new';
+    component.reassignDriver(trip);
 
-    expect(tripService.updateTripDriver).toHaveBeenCalledWith(
+    expect(tripService.assignDriver).toHaveBeenCalledWith(
       'trip-1',
-      'driver-new'
+      'driver-new',
+      undefined
     );
     expect(component.trips[0].driverId).toBe('driver-new');
     expect(component.trips[0].shipmentReferences).toEqual([
@@ -146,7 +149,7 @@ describe('TripManagement', () => {
     expect(component.selectedTrip?.driverName).toBe('Replacement Driver');
   });
 
-  it('does not allow driver reassignment after a trip enters transit', () => {
+  it('does not allow driver reassignment without selecting a replacement driver', () => {
     const trip = {
       id: 'trip-1',
       status: 'IN_TRANSIT',
@@ -155,12 +158,12 @@ describe('TripManagement', () => {
       shipmentReferences: ['SHP-001']
     } as TripManagement['trips'][number];
     component.selectedTrip = trip;
-    component.reassignmentDriverId = 'driver-new';
+    component.replacementDriverId = '';
 
-    component.reassignDriver();
+    component.reassignDriver(trip);
 
-    expect(tripService.updateTripDriver).not.toHaveBeenCalled();
-    expect(component.feedbackMessage).toContain('before the trip enters transit');
+    expect(tripService.assignDriver).not.toHaveBeenCalled();
+    expect(component.feedbackMessage).toContain('Select the driver');
   });
 
   it('confirms deletion of a scheduled trip and removes it after success', () => {

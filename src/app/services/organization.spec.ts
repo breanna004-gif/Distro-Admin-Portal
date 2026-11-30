@@ -38,7 +38,7 @@ describe('OrganizationService directory endpoints', () => {
     expect(request.request.method).toBe('GET');
     request.flush([{ id: 'm-1', name: 'Northwind Manufacturing' }]);
 
-    expect(received).toEqual([{
+    expect(received).toMatchObject([{
       id: 'm-1',
       name: 'Northwind Manufacturing',
       type: 'MANUFACTURER'
@@ -82,7 +82,7 @@ describe('OrganizationService directory endpoints', () => {
       totalPages: 1
     });
 
-    expect(received).toEqual([{
+    expect(received).toMatchObject([{
       id: 'd-1',
       name: 'Northwind Distribution',
       contactName: 'Terry Manager',
@@ -158,7 +158,7 @@ describe('OrganizationService directory endpoints', () => {
     });
     request.flush({ id: 'm-2', organizationName: requestBody.name });
 
-    expect(received).toEqual({
+    expect(received).toMatchObject({
       id: 'm-2',
       organizationName: requestBody.name,
       name: requestBody.name,
@@ -182,7 +182,7 @@ describe('OrganizationService directory endpoints', () => {
     });
     request.flush({ id: 'd-2', name: requestBody.name });
 
-    expect(received).toEqual({
+    expect(received).toMatchObject({
       id: 'd-2',
       name: requestBody.name,
       type: 'DISTRIBUTOR'

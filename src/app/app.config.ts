@@ -7,6 +7,7 @@ import {
 import { provideRouter } from '@angular/router';
 import { routes } from './app.routes';
 import { authInterceptor } from './interceptors/auth-interceptor';
+import { errorRetryInterceptor } from './interceptors/error-retry.interceptor';
 import { ThemeService } from './services/theme';
 
 export const appConfig: ApplicationConfig = {
@@ -17,7 +18,8 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes),
     provideHttpClient(
       withInterceptors([
-        authInterceptor
+        authInterceptor,
+        errorRetryInterceptor
       ])
     )
   ]

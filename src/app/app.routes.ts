@@ -7,7 +7,6 @@ import { FleetManagement } from './pages/fleet-management/fleet-management';
 import { Drivers } from './pages/drivers/drivers';
 import { AdminLayout } from './layout/admin-layout/admin-layout';
 import { Login } from './pages/login/login';
-import { Signup } from './pages/signup/signup';
 import { Dashboard } from './pages/dashboard/dashboard';
 import { Users } from './pages/users/users';
 import { Organizations } from './pages/organizations/organizations';
@@ -18,12 +17,14 @@ import { Inventory } from './pages/inventory/inventory';
 import { Orders } from './pages/orders/orders';
 import { Deliveries } from './pages/deliveries/deliveries';
 import { Payments } from './pages/payments/payments';
+import { FinancialOperations } from './pages/financial-operations/financial-operations';
 import { Notifications } from './pages/notifications/notifications';
 import { Reports } from './pages/reports/reports';
 import { AuditLogs } from './pages/audit-logs/audit-logs';
 import { Settings } from './pages/settings/settings';
 import { InviteUser } from './pages/invite-user/invite-user';
 import { authGuard } from './guards/auth-guard';
+import { superAdminGuard } from './guards/super-admin.guard';
 import { ManufacturerDashboard } from './pages/manufacturer-dashboard/manufacturer-dashboard';
 import { DistributorDashboard } from './pages/distributor-dashboard/distributor-dashboard';
 import {
@@ -42,15 +43,6 @@ export const routes: Routes = [
   {
     path: 'login',
     component: Login
-  },
-
-  // =========================
-  // SIGN UP
-  // =========================
-
-  {
-    path: 'signup',
-    component: Signup
   },
 
   // =========================
@@ -182,7 +174,13 @@ export const routes: Routes = [
 },
       {
         path: 'payments',
-        component: Payments
+        component: Payments,
+        canActivate: [superAdminGuard]
+      },
+      {
+        path: 'financial-operations',
+        component: FinancialOperations,
+        canActivate: [superAdminGuard]
       },
 
       {
@@ -225,3 +223,4 @@ export const routes: Routes = [
   }
 
 ];
+

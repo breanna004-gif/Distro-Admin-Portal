@@ -624,7 +624,7 @@ export class TripManagement implements OnInit {
         this.loadTrips();
         this.showCreateForm = false;
         this.selectedTrip = saved;
-        this.feedbackMessage = '';
+        this.feedbackMessage = 'Trip added successfully.';
       },
       error: (error: HttpErrorResponse) => {
         const message = error.error?.message;
@@ -715,6 +715,10 @@ export class TripManagement implements OnInit {
   }
 
   deleteTrip(trip: Trip): void {
+    if (trip.status !== 'SCHEDULED' && trip.status !== 'PLANNED') {
+      this.feedbackMessage = 'Only planned or scheduled trips can be deleted.';
+      return;
+    }
     const confirmed = window.confirm(
       `Delete ${trip.referenceNumber}? It has not started. Its shipments go back to ready.`
     );
@@ -727,7 +731,7 @@ export class TripManagement implements OnInit {
         if (this.selectedTrip?.id === trip.id) {
           this.selectedTrip = null;
         }
-        this.feedbackMessage = `${trip.referenceNumber} was deleted.`;
+        this.feedbackMessage = `${trip.referenceNumber} was deleted and shipments returned to READY.`;
       },
       error: (error: HttpErrorResponse) => {
         const message = error.error?.message;

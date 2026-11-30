@@ -1,0 +1,545 @@
+import {
+  ChangeDetectorRef,
+  Component,
+  OnInit,
+  inject
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import {
+  Beneficiary,
+  CommissionRule,
+  Dispute,
+  JournalEntry,
+  ReconciliationRecord,
+  Refund,
+  Settlement,
+  SettlementBatch,
+  WebhookEvent
+} from '../../models/financial.model';
+import {
+  FinancialOperationsService,
+  PageQuery,
+  SpringPage
+} from '../../services/financial-operations';
+
+export type FinancialTab =
+  | 'settlements'
+  | 'ledger'
+  | 'disputes'
+  | 'reconciliation'
+  | 'beneficiaries'
+  | 'webhooks';
+
+@Component({
+  selector: 'app-financial-operations',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './financial-operations.html',
+  styleUrl: './financial-operations.css'
+})
+export class FinancialOperations implements OnInit {
+  private service = inject(FinancialOperationsService);
+  private cdr = inject(ChangeDetectorRef);
+
+  activeTab: FinancialTab = 'settlements';
+  loading = false;
+  actionLoading = false;
+  error = '';
+  feedback = '';
+
+  // Pagination & Filtering
+  page = 0;
+  size = 20;
+  totalPages = 0;
+  totalElements = 0;
+  statusFilter = '';
+  searchQuery = '';
+  fromDate = '';
+  toDate = '';
+
+  // Tab 1: Settlements & Batches
+  settlements: Settlement[] = [];
+  batches: SettlementBatch[] = [];
+  selectedSettlementIds = new Set<string>();
+  reassignModalSettlement: Settlement | null = null;
+  newBeneficiaryId = '';
+
+  // Tab 2: Ledger
+  journals: JournalEntry[] = [];
+  selectedJournal: JournalEntry | null = null;
+
+  // Tab 3: Disputes & Refunds
+  disputes: Dispute[] = [];
+  refunds: Refund[] = [];
+  selectedDispute: Dispute | null = null;
+  disputeReviewNote = '';
+  disputeClearForSettlement = false;
+  refundPaymentId = '';
+
+  // Tab 4: Reconciliation
+  reconciliationRecords: ReconciliationRecord[] = [];
+  externalPayoutOrgId = '';
+  externalPayoutAmount: number | null = null;
+  externalPayoutCurrency = 'KES';
+  externalPayoutReference = '';
+  showPayoutModal = false;
+
+  // Tab 5: Beneficiaries & Rules
+  beneficiaries: Beneficiary[] = [];
+  commissionRules: CommissionRule[] = [];
+  showRuleModal = false;
+  newRule = {
+    name: '',
+    percentage: 2.5,
+    fixedAmount: 0,
+    currency: 'KES',
+    organizationType: 'DISTRIBUTOR'
+  };
+
+  // Tab 6: Webhooks
+  webhookEvents: WebhookEvent[] = [];
+
+  ngOnInit(): void {
+    this.switchTab('settlements');
+  }
+
+  switchTab(tab: FinancialTab): void {
+    this.activeTab = tab;
+    this.error = '';
+    this.feedback = '';
+    this.page = 0;
+    this.selectedSettlementIds.clear();
+    this.loadActiveTabData();
+  }
+
+  loadActiveTabData(): void {
+    switch (this.activeTab) {
+      case 'settlements':
+        this.loadSettlements();
+        this.loadBatches();
+        break;
+      case 'ledger':
+        this.loadJournals();
+        break;
+      case 'disputes':
+        this.loadDisputes();
+        this.loadRefunds();
+        break;
+      case 'reconciliation':
+        this.loadReconciliation();
+        break;
+      case 'beneficiaries':
+        this.loadBeneficiaries();
+        this.loadCommissionRules();
+        break;
+      case 'webhooks':
+        this.loadWebhooks();
+        break;
+    }
+  }
+
+  private currentQuery(): PageQuery {
+    return {
+      page: this.page,
+      size: this.size,
+      status: this.statusFilter || undefined,
+      search: this.searchQuery.trim() || undefined,
+      from: this.fromDate || undefined,
+      to: this.toDate || undefined
+    };
+  }
+
+  // --- Settlements & Batches ---
+  loadSettlements(): void {
+    this.loading = true;
+    this.service.getSettlements(this.currentQuery()).subscribe({
+      next: res => {
+        this.settlements = Array.isArray(res) ? res : res.content || [];
+        this.totalPages = Array.isArray(res) ? 1 : res.totalPages || 1;
+        this.totalElements = Array.isArray(res) ? res.length : res.totalElements || 0;
+        this.loading = false;
+        this.cdr.markForCheck();
+      },
+      error: err => {
+        this.error = err?.error?.message || 'Failed to load settlements.';
+        this.loading = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  loadBatches(): void {
+    this.service.getBatches().subscribe({
+      next: res => {
+        this.batches = Array.isArray(res) ? res : res.content || [];
+        this.cdr.markForCheck();
+      },
+      error: () => {}
+    });
+  }
+
+  toggleSettlementSelection(id: string): void {
+    if (this.selectedSettlementIds.has(id)) {
+      this.selectedSettlementIds.delete(id);
+    } else {
+      this.selectedSettlementIds.add(id);
+    }
+  }
+
+  createBatch(): void {
+    if (this.selectedSettlementIds.size === 0) return;
+    this.actionLoading = true;
+    this.service.createBatch(Array.from(this.selectedSettlementIds)).subscribe({
+      next: batch => {
+        this.feedback = `Batch ${batch.batchNumber || batch.id} created successfully with ${this.selectedSettlementIds.size} settlements.`;
+        this.selectedSettlementIds.clear();
+        this.actionLoading = false;
+        this.loadSettlements();
+        this.loadBatches();
+      },
+      error: err => {
+        this.error = err?.error?.message || 'Failed to create settlement batch.';
+        this.actionLoading = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  approveBatch(batchId: string): void {
+    this.actionLoading = true;
+    this.service.approveBatch(batchId).subscribe({
+      next: () => {
+        this.feedback = 'Settlement batch approved.';
+        this.actionLoading = false;
+        this.loadBatches();
+      },
+      error: err => {
+        this.error = err?.error?.message || 'Failed to approve batch.';
+        this.actionLoading = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  executeBatch(batchId: string): void {
+    this.actionLoading = true;
+    this.service.executeBatch(batchId).subscribe({
+      next: () => {
+        this.feedback = 'Settlement batch executed successfully.';
+        this.actionLoading = false;
+        this.loadBatches();
+        this.loadSettlements();
+      },
+      error: err => {
+        this.error = err?.error?.message || 'Failed to execute batch.';
+        this.actionLoading = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  retrySettlement(settlementId: string): void {
+    this.actionLoading = true;
+    this.service.retrySettlement(settlementId).subscribe({
+      next: () => {
+        this.feedback = 'Settlement retry initiated.';
+        this.actionLoading = false;
+        this.loadSettlements();
+      },
+      error: err => {
+        this.error = err?.error?.message || 'Failed to retry settlement.';
+        this.actionLoading = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  reassignBeneficiary(): void {
+    if (!this.reassignModalSettlement || !this.newBeneficiaryId.trim()) return;
+    this.actionLoading = true;
+    this.service
+      .reassignSettlementBeneficiary(this.reassignModalSettlement.id, this.newBeneficiaryId.trim())
+      .subscribe({
+        next: () => {
+          this.feedback = 'Beneficiary reassigned successfully.';
+          this.reassignModalSettlement = null;
+          this.newBeneficiaryId = '';
+          this.actionLoading = false;
+          this.loadSettlements();
+        },
+        error: err => {
+          this.error = err?.error?.message || 'Failed to reassign beneficiary.';
+          this.actionLoading = false;
+          this.cdr.markForCheck();
+        }
+      });
+  }
+
+  // --- Ledger ---
+  loadJournals(): void {
+    this.loading = true;
+    this.service.getJournals(this.currentQuery()).subscribe({
+      next: res => {
+        this.journals = res.content || [];
+        this.totalPages = res.totalPages || 1;
+        this.totalElements = res.totalElements || 0;
+        this.loading = false;
+        this.cdr.markForCheck();
+      },
+      error: err => {
+        this.error = err?.error?.message || 'Failed to load ledger journals.';
+        this.loading = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  inspectJournal(id: string): void {
+    this.service.getJournal(id).subscribe({
+      next: journal => {
+        this.selectedJournal = journal;
+        this.cdr.markForCheck();
+      },
+      error: () => {}
+    });
+  }
+
+  // --- Disputes & Refunds ---
+  loadDisputes(): void {
+    this.loading = true;
+    this.service.getDisputes(this.currentQuery()).subscribe({
+      next: res => {
+        this.disputes = Array.isArray(res) ? res : res.content || [];
+        this.loading = false;
+        this.cdr.markForCheck();
+      },
+      error: err => {
+        this.error = err?.error?.message || 'Failed to load disputes.';
+        this.loading = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  loadRefunds(): void {
+    this.service.getRefunds(this.currentQuery()).subscribe({
+      next: res => {
+        this.refunds = Array.isArray(res) ? res : res.content || [];
+        this.cdr.markForCheck();
+      },
+      error: () => {}
+    });
+  }
+
+  openReviewDispute(dispute: Dispute): void {
+    this.selectedDispute = dispute;
+    this.disputeReviewNote = dispute.reviewNote || '';
+    this.disputeClearForSettlement = !!dispute.clearForSettlement;
+  }
+
+  submitDisputeReview(): void {
+    if (!this.selectedDispute) return;
+    this.actionLoading = true;
+    this.service
+      .reviewDispute(this.selectedDispute.id, {
+        reviewNote: this.disputeReviewNote,
+        clearForSettlement: this.disputeClearForSettlement
+      })
+      .subscribe({
+        next: () => {
+          this.feedback = 'Dispute review submitted.';
+          this.selectedDispute = null;
+          this.actionLoading = false;
+          this.loadDisputes();
+        },
+        error: err => {
+          this.error = err?.error?.message || 'Failed to submit dispute review.';
+          this.actionLoading = false;
+          this.cdr.markForCheck();
+        }
+      });
+  }
+
+  requestRefund(): void {
+    if (!this.refundPaymentId.trim()) return;
+    this.actionLoading = true;
+    this.service.requestFullRefund(this.refundPaymentId.trim()).subscribe({
+      next: () => {
+        this.feedback = `Refund requested for payment ${this.refundPaymentId}.`;
+        this.refundPaymentId = '';
+        this.actionLoading = false;
+        this.loadRefunds();
+      },
+      error: err => {
+        this.error = err?.error?.message || 'Failed to process refund request.';
+        this.actionLoading = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  // --- Reconciliation ---
+  loadReconciliation(): void {
+    this.loading = true;
+    this.service.getReconciliation(this.currentQuery()).subscribe({
+      next: res => {
+        this.reconciliationRecords = res.content || [];
+        this.totalPages = res.totalPages || 1;
+        this.totalElements = res.totalElements || 0;
+        this.loading = false;
+        this.cdr.markForCheck();
+      },
+      error: err => {
+        this.error = err?.error?.message || 'Failed to load reconciliation records.';
+        this.loading = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  submitExternalPayout(): void {
+    if (!this.externalPayoutOrgId.trim() || !this.externalPayoutAmount) return;
+    this.actionLoading = true;
+    this.service
+      .recordExternalPayout({
+        organizationId: this.externalPayoutOrgId.trim(),
+        amount: Number(this.externalPayoutAmount),
+        currency: this.externalPayoutCurrency,
+        reference: this.externalPayoutReference.trim()
+      })
+      .subscribe({
+        next: () => {
+          this.feedback = 'External payout recorded successfully.';
+          this.showPayoutModal = false;
+          this.externalPayoutOrgId = '';
+          this.externalPayoutAmount = null;
+          this.externalPayoutReference = '';
+          this.actionLoading = false;
+          this.loadReconciliation();
+        },
+        error: err => {
+          this.error = err?.error?.message || 'Failed to record payout.';
+          this.actionLoading = false;
+          this.cdr.markForCheck();
+        }
+      });
+  }
+
+  // --- Beneficiaries & Rules ---
+  loadBeneficiaries(): void {
+    this.loading = true;
+    this.service.getBeneficiaries(this.currentQuery()).subscribe({
+      next: res => {
+        this.beneficiaries = Array.isArray(res) ? res : res.content || [];
+        this.loading = false;
+        this.cdr.markForCheck();
+      },
+      error: err => {
+        this.error = err?.error?.message || 'Failed to load beneficiaries.';
+        this.loading = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  loadCommissionRules(): void {
+    this.service.getCommissionRules().subscribe({
+      next: rules => {
+        this.commissionRules = rules || [];
+        this.cdr.markForCheck();
+      },
+      error: () => {}
+    });
+  }
+
+  reviewBeneficiary(beneficiaryId: string, status: 'APPROVED' | 'REJECTED'): void {
+    this.actionLoading = true;
+    this.service.reviewBeneficiary(beneficiaryId, { status }).subscribe({
+      next: () => {
+        this.feedback = `Beneficiary ${status.toLowerCase()} successfully.`;
+        this.actionLoading = false;
+        this.loadBeneficiaries();
+      },
+      error: err => {
+        this.error = err?.error?.message || 'Failed to review beneficiary.';
+        this.actionLoading = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  submitCommissionRule(): void {
+    if (!this.newRule.name.trim()) return;
+    this.actionLoading = true;
+    this.service.createCommissionRule(this.newRule).subscribe({
+      next: () => {
+        this.feedback = 'Commission rule created.';
+        this.showRuleModal = false;
+        this.actionLoading = false;
+        this.loadCommissionRules();
+      },
+      error: err => {
+        this.error = err?.error?.message || 'Failed to create commission rule.';
+        this.actionLoading = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  deactivateRule(ruleId: string): void {
+    this.actionLoading = true;
+    this.service.deactivateCommissionRule(ruleId).subscribe({
+      next: () => {
+        this.feedback = 'Commission rule deactivated.';
+        this.actionLoading = false;
+        this.loadCommissionRules();
+      },
+      error: err => {
+        this.error = err?.error?.message || 'Failed to deactivate rule.';
+        this.actionLoading = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  // --- Webhooks ---
+  loadWebhooks(): void {
+    this.loading = true;
+    this.service.getWebhookEvents(this.currentQuery()).subscribe({
+      next: res => {
+        this.webhookEvents = Array.isArray(res) ? res : res.content || [];
+        this.totalPages = Array.isArray(res) ? 1 : res.totalPages || 1;
+        this.totalElements = Array.isArray(res) ? res.length : res.totalElements || 0;
+        this.loading = false;
+        this.cdr.markForCheck();
+      },
+      error: err => {
+        this.error = err?.error?.message || 'Failed to load webhook events.';
+        this.loading = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  retryWebhook(eventId: string): void {
+    this.actionLoading = true;
+    this.service.retryWebhook(eventId).subscribe({
+      next: () => {
+        this.feedback = 'Webhook retry event dispatched.';
+        this.actionLoading = false;
+        this.loadWebhooks();
+      },
+      error: err => {
+        this.error = err?.error?.message || 'Failed to retry webhook.';
+        this.actionLoading = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  changePage(delta: number): void {
+    this.page += delta;
+    this.loadActiveTabData();
+  }
+}

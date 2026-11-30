@@ -1,150 +1,74 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
-
 import { Payment } from '../models/payment.model';
 
 interface PaymentApiRow extends Omit<Partial<Payment>, 'status'> {
-  id: string;
-  orderId: string;
-  amount: number;
-  mpesaReceiptNumber?: string;
-  confirmedAt?: string;
-  initiatedAt?: string;
-  currency?: string;
-  method?: Payment['method'];
-  /** Backend may send CONFIRMED/RECONCILED/REVERSED before displayPayment normalizes. */
-  status?: string;
-  failureReason?: string;
+  id: string; orderId?: string; amount: number; status?: string;
+  mpesaReceiptNumber?: string; confirmedAt?: string; initiatedAt?: string;
+}
+export interface PaymentsPage { content: Payment[]; totalElements: number; totalPages: number; number?: number; size?: number; }
+export interface ActivityFilters {
+  from?: string; to?: string; transactionType?: string; provider?: string;
+  providerMode?: string; status?: string; organizationId?: string; search?: string;
+  page?: number; size?: number;
 }
 
 function displayPayment(row: PaymentApiRow): Payment {
-  const status = row.status === 'CONFIRMED' || row.status === 'RECONCILED'
-    ? 'PAID'
-    : row.status === 'REVERSED'
-      ? 'REFUNDED'
-      : (row.status as Payment['status']);
+  const status = row.status === 'CONFIRMED' || row.status === 'RECONCILED' ? 'SUCCESS' : (row.status ?? 'UNKNOWN');
   return {
+    ...row,
     id: row.id,
-    orderId: row.orderId,
+    orderId: row.orderId ?? '',
     customerName: row.customerName ?? '',
-    organizationName: row.organizationName,
     amount: row.amount,
     currency: row.currency ?? 'KES',
-    method: row.method ?? 'MPESA',
-    status,
+    method: row.method ?? 'OTHER',
+    status: status as Payment['status'],
     transactionReference: row.transactionReference ?? row.mpesaReceiptNumber,
     paymentDate: row.paymentDate ?? row.confirmedAt ?? row.initiatedAt,
     createdAt: row.createdAt ?? row.initiatedAt,
-    updatedAt: row.updatedAt,
-    failureReason: row.failureReason
+    demo: row.demo ?? row.providerMode === 'DEMO'
   };
 }
 
-export interface PaymentsPage {
-  content: Payment[];
-  totalElements: number;
-  totalPages: number;
-  number?: number;
-  size?: number;
-}
-
-@Injectable({
-  providedIn: 'root'
-})
+@Injectable({ providedIn: 'root' })
 export class PaymentsService {
-
   private http = inject(HttpClient);
-
   private readonly apiUrl = '/api/v1/admin/payments';
 
-
-  // ==========================================
-  // GET PAYMENTS
-  // ==========================================
-
-  getPayments(
-    page: number = 0,
-    size: number = 20,
-    search: string = ''
-  ): Observable<PaymentsPage | Payment[]> {
-
-    let params = new HttpParams()
-      .set('page', page)
-      .set('size', size);
-
-    if (search.trim()) {
-
-      params = params.set(
-        'search',
-        search.trim()
-      );
-
-    }
-
-    return this.http.get<PaymentsPage | PaymentApiRow[]>(
-      this.apiUrl,
-      { params }
-    ).pipe(
-      map(response => {
-        if (Array.isArray(response)) {
-          return response.map(displayPayment);
-        }
-        return {
-          ...response,
-          content: (response.content ?? []).map(displayPayment)
-        };
-      })
+  getActivity(filters: ActivityFilters): Observable<PaymentsPage> {
+    let params = new HttpParams();
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') params = params.set(key, String(value));
+    });
+    return this.http.get<{content: PaymentApiRow[]; totalElements: number; totalPages: number; number?: number; size?: number}>(`${this.apiUrl}/activity`, { params }).pipe(
+      map(page => ({ ...page, content: (page.content ?? []).map(displayPayment) }))
     );
-
   }
 
-
-  // ==========================================
-  // GET SINGLE PAYMENT
-  // ==========================================
-
-  getPayment(
-    paymentId: string
-  ): Observable<Payment> {
-
-    return this.http.get<PaymentApiRow>(
-      `${this.apiUrl}/${paymentId}`
-    ).pipe(map(displayPayment));
-
+  getPayments(page = 0, size = 20, search = ''): Observable<PaymentsPage | Payment[]> {
+    let params = new HttpParams().set('page', page).set('size', size);
+    if (search.trim()) params = params.set('search', search.trim());
+    return this.http.get<PaymentsPage | PaymentApiRow[]>(this.apiUrl, { params }).pipe(map(response =>
+      Array.isArray(response) ? response.map(displayPayment) : { ...response, content: (response.content ?? []).map(displayPayment) }
+    ));
   }
 
-
-  // ==========================================
-  // GET PAYMENTS FOR ORDER
-  // ==========================================
-
-  getOrderPayments(
-    orderId: string
-  ): Observable<Payment[]> {
-
-    return this.http.get<Payment[]>(
-      `/api/v1/orders/${orderId}/payments`
-    );
-
+  getPayment(paymentId: string): Observable<Payment> {
+    return this.http.get<PaymentApiRow>(`${this.apiUrl}/${paymentId}`).pipe(map(displayPayment));
   }
 
-
-  // ==========================================
-  // UPDATE PAYMENT STATUS
-  // ==========================================
-
-  updatePaymentStatus(
-    paymentId: string,
-    status: Payment['status']
-  ): Observable<Payment> {
-
-    return this.http.patch<Payment>(
-      `${this.apiUrl}/${paymentId}/status`,
-      { status }
-    );
-
+  getOrderPayments(orderId: string): Observable<Payment[]> {
+    return this.http.get<Payment[]>(`/api/v1/orders/${orderId}/payments`);
   }
 
+  updatePaymentStatus(paymentId: string, status: Payment['status']): Observable<Payment> {
+    return this.http.patch<Payment>(`${this.apiUrl}/${paymentId}/status`, { status });
+  }
+
+  reversePayment(paymentId: string): Observable<Payment> {
+    return this.http.post<Payment>(`${this.apiUrl}/${paymentId}/reverse`, {});
+  }
 }
 

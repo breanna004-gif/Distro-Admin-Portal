@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
-import { vi } from 'vitest';
+import { vi, describe, beforeEach, it, expect } from 'vitest';
 
 import { Payment } from '../../models/payment.model';
 import { PaymentsService } from '../../services/payments';
@@ -14,15 +14,18 @@ describe('Payments', () => {
     amount: 1250,
     currency: 'KES',
     method: 'MPESA',
-    status: 'PAID'
+    status: 'PAID',
+    transactionType: 'CUSTOMER_ORDER',
+    provider: 'DARAJA',
+    providerMode: 'LIVE'
   };
 
   let component: Payments;
-  let getPayments: ReturnType<typeof vi.fn>;
+  let getActivity: ReturnType<typeof vi.fn>;
   let getPayment: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    getPayments = vi.fn(() => of({
+    getActivity = vi.fn(() => of({
       content: [payment],
       totalElements: 1,
       totalPages: 1
@@ -34,7 +37,7 @@ describe('Payments', () => {
       providers: [
         {
           provide: PaymentsService,
-          useValue: { getPayments, getPayment }
+          useValue: { getActivity, getPayment }
         }
       ]
     });
@@ -42,23 +45,27 @@ describe('Payments', () => {
     component = TestBed.createComponent(Payments).componentInstance;
   });
 
-  it('loads payments from the backend with paging and search', () => {
-    component.loadPayments();
+  it('loads payment activity on init', () => {
+    component.ngOnInit();
 
-    expect(getPayments).toHaveBeenCalledWith(
-      0,
-      20,
-      ''
-    );
+    expect(getActivity).toHaveBeenCalled();
     expect(component.payments).toEqual([payment]);
     expect(component.totalElements).toBe(1);
   });
 
-  it('loads payment details from the backend', () => {
-    component.viewPayment('payment-id');
+  it('loads payment details for a customer order', () => {
+    component.openDetail(payment);
 
     expect(getPayment).toHaveBeenCalledWith('payment-id');
-    expect(component.selectedPayment).toEqual(payment);
-    expect(component.loadingPayment).toBe(false);
+    expect(component.selected).toEqual(payment);
+    expect(component.detailLoading).toBe(false);
+  });
+
+  it('closes detail drawer', () => {
+    component.selected = payment;
+    component.closeDetail();
+
+    expect(component.selected).toBeNull();
+    expect(component.detailError).toBe('');
   });
 });

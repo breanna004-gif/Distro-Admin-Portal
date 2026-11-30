@@ -117,7 +117,7 @@ describe('Organizations directory', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(fixture.nativeElement.textContent).not.toContain('Add Distributor');
+    expect(fixture.nativeElement.textContent).toContain('Add Distributor');
     expect(fixture.nativeElement.textContent).not.toContain('Deactivate');
     expect(fixture.nativeElement.textContent).toContain('View');
   });

@@ -1,0 +1,10 @@
+import { inject } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
+import { AuthService } from '../services/auth';
+
+export const superAdminGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  const role = auth.getCurrentUser()?.role;
+  return role === 'SUPER_ADMIN' || role === 'PLATFORM_ADMIN' ? true : router.createUrlTree(['/dashboard']);
+};

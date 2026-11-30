@@ -1,216 +1,56 @@
-import {
-  ChangeDetectorRef,
-  Component,
-  OnInit,
-  inject
-} from '@angular/core';
-import { DecimalPipe } from '@angular/common';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-
 import { PaymentsService } from '../../services/payments';
 import { Payment } from '../../models/payment.model';
-import { ReportColumn, ReportRow } from '../../models/report.model';
-import { ReportDownload } from '../../shared/components/report-download/report-download';
 
-@Component({
-  selector: 'app-payments',
-  imports: [
-    FormsModule,
-    DecimalPipe,
-    ReportDownload
-  ],
-  templateUrl: './payments.html',
-  styleUrl: './payments.css'
-})
+@Component({ selector: 'app-payments', imports: [FormsModule, DecimalPipe, DatePipe], templateUrl: './payments.html', styleUrl: './payments.css' })
 export class Payments implements OnInit {
-  readonly reportColumns: ReportColumn[] = [
-    { key: 'id', header: 'Payment ID' },
-    { key: 'orderId', header: 'Order ID' },
-    { key: 'customerName', header: 'Customer' },
-    { key: 'organizationName', header: 'Organization' },
-    { key: 'amount', header: 'Amount' },
-    { key: 'currency', header: 'Currency' },
-    { key: 'method', header: 'Method' },
-    { key: 'status', header: 'Status' },
-    { key: 'transactionReference', header: 'Transaction Reference' },
-    { key: 'paymentDate', header: 'Payment Date' }
-  ];
-
-  private paymentsService = inject(PaymentsService);
-  private changeDetectorRef = inject(ChangeDetectorRef);
-
+  private service = inject(PaymentsService);
+  private cdr = inject(ChangeDetectorRef);
   payments: Payment[] = [];
-
-  get reportData(): ReportRow[] {
-    return this.payments.map(payment => ({
-      id: payment.id,
-      orderId: payment.orderId,
-      customerName: payment.customerName,
-      organizationName: payment.organizationName,
-      amount: payment.amount,
-      currency: payment.currency,
-      method: payment.method,
-      status: payment.status,
-      transactionReference: payment.transactionReference,
-      paymentDate: payment.paymentDate ?? payment.createdAt
-    }));
+  selected: Payment | null = null;
+  loading = false; detailLoading = false; error = ''; detailError = '';
+  page = 0; size = 50; totalPages = 0; totalElements = 0;
+  applied: Record<string, string> = {};
+  filters: Record<string, string>;
+  readonly today = new Date();
+  constructor() {
+    const to = new Date();
+    const from = new Date(to.getTime() - 7 * 86400000);
+    this.filters = { from: this.localDate(from), to: this.localDate(to), transactionType: '', provider: '', providerMode: '', status: '', organizationId: '', search: '' };
   }
-  loading = false;
-  errorMessage = '';
-  searchTerm = '';
-  currentPage = 0;
-  pageSize = 20;
-  totalElements = 0;
-  totalPages = 1;
-
-  showViewPaymentModal = false;
-  selectedPayment: Payment | null = null;
-  loadingPayment = false;
-  viewPaymentError = '';
-
-  ngOnInit(): void {
-    this.loadPayments();
+  ngOnInit(): void { this.applyFilters(); }
+  private localDate(date: Date): string { return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`; }
+  private iso(value: string, end = false): string { if (!value) return ''; const date = new Date(value + 'T00:00:00Z'); if (end) date.setUTCDate(date.getUTCDate() + 1); return date.toISOString().replace('.000Z', 'Z'); }
+  applyFilters(): void {
+    this.applied = { ...this.filters };
+    this.page = 0;
+    this.loadActivity();
   }
-
-  loadPayments(): void {
-    this.loading = true;
-    this.errorMessage = '';
-
-    this.paymentsService
-      .getPayments(
-        this.currentPage,
-        this.pageSize,
-        this.searchTerm
-      )
-      .subscribe({
-        next: response => {
-          if (Array.isArray(response)) {
-            this.payments = response;
-            this.totalElements = response.length;
-            this.totalPages = 1;
-          } else {
-            this.payments = response.content;
-            this.totalElements = response.totalElements;
-            this.totalPages = response.totalPages;
-          }
-
-          this.loading = false;
-          this.changeDetectorRef.markForCheck();
-        },
-        error: error => {
-          console.error('Failed to load payments:', error);
-          this.payments = [];
-          this.totalElements = 0;
-          this.totalPages = 1;
-          this.errorMessage =
-            error?.error?.message ||
-            'Unable to load payments. Please try again.';
-          this.loading = false;
-          this.changeDetectorRef.markForCheck();
-        }
-      });
+  resetFilters(): void {
+    const to = new Date(); const from = new Date(to.getTime() - 7 * 86400000);
+    this.filters = { from: this.localDate(from), to: this.localDate(to), transactionType: '', provider: '', providerMode: '', status: '', organizationId: '', search: '' };
+    this.applyFilters();
   }
-
-  searchPayments(): void {
-    this.currentPage = 0;
-    this.loadPayments();
+  loadActivity(): void {
+    const from = this.iso(this.applied['from']); const to = this.iso(this.applied['to'], true);
+    if (from && to && new Date(to).getTime() - new Date(from).getTime() > 31 * 86400000) { this.error = 'Date range cannot exceed 31 days.'; return; }
+    this.loading = true; this.error = '';
+    this.service.getActivity({ from, to, transactionType: this.applied['transactionType'], provider: this.applied['provider'], providerMode: this.applied['providerMode'], status: this.applied['status'], organizationId: this.applied['organizationId'], search: this.applied['search'], page: this.page, size: this.size }).subscribe({
+      next: result => { this.payments = result.content; this.totalPages = result.totalPages; this.totalElements = result.totalElements; this.loading = false; this.cdr.markForCheck(); },
+      error: e => { this.error = e?.error?.message || 'Unable to load activity. Check your access and retry.'; this.payments = []; this.loading = false; this.cdr.markForCheck(); }
+    });
   }
-
-  nextPage(): void {
-    if (this.currentPage < this.totalPages - 1) {
-      this.currentPage++;
-      this.loadPayments();
-    }
+  openDetail(row: Payment): void {
+    this.selected = row; this.detailError = ''; if (row.transactionType === 'MARKETPLACE_CHECKOUT') { this.detailLoading = false; return; } this.detailLoading = true;
+    this.service.getPayment(row.id).subscribe({ next: payment => { this.selected = payment; this.detailLoading = false; this.cdr.markForCheck(); }, error: e => { this.detailError = e?.error?.message || 'Detail is unavailable.'; this.detailLoading = false; this.cdr.markForCheck(); } });
   }
-
-  previousPage(): void {
-    if (this.currentPage > 0) {
-      this.currentPage--;
-      this.loadPayments();
-    }
-  }
-
-  viewPayment(paymentId: string): void {
-    this.viewPaymentError = '';
-    this.selectedPayment = null;
-    this.loadingPayment = true;
-    this.showViewPaymentModal = true;
-
-    this.paymentsService
-      .getPayment(paymentId)
-      .subscribe({
-        next: payment => {
-          this.selectedPayment = payment;
-          this.loadingPayment = false;
-          this.changeDetectorRef.markForCheck();
-        },
-        error: error => {
-          console.error('Failed to load payment:', error);
-          this.viewPaymentError =
-            error?.error?.message ||
-            'Unable to load payment details. Please try again.';
-          this.loadingPayment = false;
-          this.changeDetectorRef.markForCheck();
-        }
-      });
-  }
-
-  closeViewPaymentModal(): void {
-    if (this.loadingPayment) {
-      return;
-    }
-
-    this.showViewPaymentModal = false;
-    this.selectedPayment = null;
-    this.viewPaymentError = '';
-  }
-
-  getStatusClass(status: string): string {
-    return status
-      .toLowerCase()
-      .replace(/_/g, '-');
-  }
-
-  getMethodClass(method: string): string {
-    return method
-      .toLowerCase()
-      .replace(/_/g, '-');
-  }
-
-  getTotalPaymentAmount(): number {
-    return this.payments.reduce(
-      (total, payment) => total + payment.amount,
-      0
-    );
-  }
-
-  getPaidPaymentAmount(): number {
-    return this.payments
-      .filter(payment => payment.status === 'PAID')
-      .reduce((total, payment) => total + payment.amount, 0);
-  }
-
-  getPendingPaymentAmount(): number {
-    return this.payments
-      .filter(payment => payment.status === 'PENDING')
-      .reduce((total, payment) => total + payment.amount, 0);
-  }
-
-  getFailedPayments(): number {
-    return this.payments.filter(
-      payment => payment.status === 'FAILED'
-    ).length;
-  }
-
-  getSuccessfulPayments(): number {
-    return this.payments.filter(
-      payment => payment.status === 'PAID'
-    ).length;
-  }
-
-  getPendingPayments(): number {
-    return this.payments.filter(
-      payment => payment.status === 'PENDING'
-    ).length;
-  }
+  closeDetail(): void { this.selected = null; this.detailError = ''; }
+  changePage(delta: number): void { this.page += delta; this.loadActivity(); }
+  mode(p: Payment): string { return p.demo || p.providerMode === 'DEMO' ? 'DEMO' : p.providerMode || 'Not available'; }
+  label(type?: string): string { return type === 'MARKETPLACE_CHECKOUT' ? 'Marketplace checkout' : type === 'CUSTOMER_ORDER' ? 'Customer order' : 'Not available'; }
+  value(value: unknown): string { return value === undefined || value === null || value === '' ? 'Not available' : String(value); }
 }
+
+
