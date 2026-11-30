@@ -38,6 +38,13 @@ export class Sidebar {
       user?.role === 'PLATFORM_ADMIN';
   }
 
+  get isSuperAdmin(): boolean {
+    const user = this.currentUser;
+
+    return user?.role === 'SUPER_ADMIN' ||
+      user?.role === 'PLATFORM_ADMIN';
+  }
+
   get canViewManufacturerDashboard(): boolean {
     const user = this.currentUser;
 

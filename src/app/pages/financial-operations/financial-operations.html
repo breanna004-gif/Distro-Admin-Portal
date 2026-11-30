@@ -1,0 +1,796 @@
+<section class="financial-page">
+  <header class="page-header">
+    <div>
+      <h1>Financial Operations & Treasury</h1>
+      <p>Manage settlement batches, ledger journals, charge disputes, automated reconciliation, and gateway events.</p>
+    </div>
+    <div class="header-actions">
+      <button
+        *ngIf="activeTab === 'reconciliation'"
+        type="button"
+        class="primary-button"
+        (click)="showPayoutModal = true"
+      >
+        + Record External Payout
+      </button>
+      <button
+        *ngIf="activeTab === 'beneficiaries'"
+        type="button"
+        class="primary-button"
+        (click)="showRuleModal = true"
+      >
+        + Add Commission Rule
+      </button>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="tab-nav" aria-label="Financial modules">
+    <button
+      type="button"
+      class="tab-button"
+      [class.active]="activeTab === 'settlements'"
+      (click)="switchTab('settlements')"
+    >
+      Settlements & Batches
+    </button>
+    <button
+      type="button"
+      class="tab-button"
+      [class.active]="activeTab === 'ledger'"
+      (click)="switchTab('ledger')"
+    >
+      Ledger & Journals
+    </button>
+    <button
+      type="button"
+      class="tab-button"
+      [class.active]="activeTab === 'disputes'"
+      (click)="switchTab('disputes')"
+    >
+      Disputes & Refunds
+    </button>
+    <button
+      type="button"
+      class="tab-button"
+      [class.active]="activeTab === 'reconciliation'"
+      (click)="switchTab('reconciliation')"
+    >
+      Reconciliation
+    </button>
+    <button
+      type="button"
+      class="tab-button"
+      [class.active]="activeTab === 'beneficiaries'"
+      (click)="switchTab('beneficiaries')"
+    >
+      Rules & Beneficiaries
+    </button>
+    <button
+      type="button"
+      class="tab-button"
+      [class.active]="activeTab === 'webhooks'"
+      (click)="switchTab('webhooks')"
+    >
+      Webhook Events
+    </button>
+  </nav>
+
+  <!-- Alerts -->
+  <div *ngIf="feedback" class="alert alert-success" role="status">
+    <span>{{ feedback }}</span>
+    <button type="button" class="alert-close" (click)="feedback = ''">&times;</button>
+  </div>
+  <div *ngIf="error" class="alert alert-error" role="alert">
+    <span>{{ error }}</span>
+    <button type="button" class="alert-close" (click)="error = ''">&times;</button>
+  </div>
+
+  <!-- Loading State -->
+  <div *ngIf="loading" class="skeleton-list" aria-label="Loading financial data">
+    <div></div><div></div><div></div><div></div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- TAB 1: SETTLEMENTS & BATCHES -->
+  <!-- ========================================== -->
+  <div *ngIf="!loading && activeTab === 'settlements'" class="tab-content">
+    <div class="toolbar">
+      <div class="filters-row">
+        <label>
+          Status
+          <select [(ngModel)]="statusFilter" (change)="loadSettlements()">
+            <option value="">All Statuses</option>
+            <option value="PENDING">Pending</option>
+            <option value="APPROVED">Approved</option>
+            <option value="PROCESSING">Processing</option>
+            <option value="COMPLETED">Completed</option>
+            <option value="FAILED">Failed</option>
+          </select>
+        </label>
+        <label>
+          Search
+          <input
+            type="text"
+            [(ngModel)]="searchQuery"
+            (keyup.enter)="loadSettlements()"
+            placeholder="Org name, destination..."
+          />
+        </label>
+        <button type="button" class="secondary-button" (click)="loadSettlements()">Filter</button>
+      </div>
+
+      <button
+        type="button"
+        class="primary-button"
+        [disabled]="selectedSettlementIds.size === 0 || actionLoading"
+        (click)="createBatch()"
+      >
+        Create Batch ({{ selectedSettlementIds.size }} selected)
+      </button>
+    </div>
+
+    <!-- Settlement Batches Overview -->
+    <div *ngIf="batches.length > 0" class="batches-section">
+      <h3>Active Settlement Batches</h3>
+      <div class="batches-grid">
+        <div *ngFor="let b of batches" class="batch-card">
+          <div class="batch-card-header">
+            <strong>{{ b.batchNumber || b.id }}</strong>
+            <span class="status-badge" [ngClass]="b.status.toLowerCase()">{{ b.status }}</span>
+          </div>
+          <div class="batch-card-body">
+            <div><span>Settlements:</span> {{ b.settlementCount ?? 0 }}</div>
+            <div><span>Total:</span> {{ b.currency || 'KES' }} {{ (b.totalAmount || 0) | number:'1.2-2' }}</div>
+            <div *ngIf="b.createdAt"><small>Created: {{ b.createdAt | date:'short' }}</small></div>
+          </div>
+          <div class="batch-card-actions">
+            <button
+              *ngIf="b.status === 'CREATED'"
+              type="button"
+              class="primary-button btn-sm"
+              [disabled]="actionLoading"
+              (click)="approveBatch(b.id)"
+            >
+              Approve
+            </button>
+            <button
+              *ngIf="b.status === 'APPROVED'"
+              type="button"
+              class="primary-button btn-sm btn-execute"
+              [disabled]="actionLoading"
+              (click)="executeBatch(b.id)"
+            >
+              Execute Payout
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settlements Table -->
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 40px"></th>
+            <th>ID / Ref</th>
+            <th>Organization</th>
+            <th>Destination</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th>Retries</th>
+            <th>Date</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let s of settlements">
+            <td>
+              <input
+                type="checkbox"
+                *ngIf="s.status === 'PENDING'"
+                [checked]="selectedSettlementIds.has(s.id)"
+                (change)="toggleSettlementSelection(s.id)"
+              />
+            </td>
+            <td>
+              <strong>{{ s.id }}</strong>
+              <small *ngIf="s.paymentReference">{{ s.paymentReference }}</small>
+            </td>
+            <td>{{ s.organizationName || s.organizationId || 'Not provided' }}</td>
+            <td>{{ s.destination || s.beneficiaryId || 'Default Account' }}</td>
+            <td>
+              <strong>{{ s.currency }} {{ s.amount | number:'1.2-2' }}</strong>
+            </td>
+            <td>
+              <span class="status-badge" [ngClass]="s.status.toLowerCase()">{{ s.status }}</span>
+              <small *ngIf="s.failureReason" class="text-danger">{{ s.failureReason }}</small>
+            </td>
+            <td>{{ s.retryCount ?? 0 }}</td>
+            <td>{{ s.createdAt | date:'mediumDate' }}</td>
+            <td class="action-cell">
+              <button
+                *ngIf="s.status === 'FAILED'"
+                type="button"
+                class="secondary-button btn-sm"
+                [disabled]="actionLoading"
+                (click)="retrySettlement(s.id)"
+              >
+                Retry
+              </button>
+              <button
+                type="button"
+                class="secondary-button btn-sm"
+                (click)="reassignModalSettlement = s"
+              >
+                Reassign
+              </button>
+            </td>
+          </tr>
+          <tr *ngIf="settlements.length === 0">
+            <td colspan="9" class="empty-cell">No settlements found for this filter.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Reassign Beneficiary Modal -->
+    <div *ngIf="reassignModalSettlement" class="modal-backdrop" (click)="reassignModalSettlement = null">
+      <div class="modal-card" (click)="$event.stopPropagation()">
+        <h3>Reassign Beneficiary</h3>
+        <p>Assign a new beneficiary account for settlement <strong>{{ reassignModalSettlement?.id }}</strong>.</p>
+        <label>
+          Beneficiary ID
+          <input
+            type="text"
+            [(ngModel)]="newBeneficiaryId"
+            placeholder="Enter Beneficiary UUID"
+          />
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="secondary-button" (click)="reassignModalSettlement = null">Cancel</button>
+          <button
+            type="button"
+            class="primary-button"
+            [disabled]="!newBeneficiaryId.trim() || actionLoading"
+            (click)="reassignBeneficiary()"
+          >
+            Save Beneficiary
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- TAB 2: LEDGER & JOURNALS -->
+  <!-- ========================================== -->
+  <div *ngIf="!loading && activeTab === 'ledger'" class="tab-content">
+    <div class="toolbar">
+      <div class="filters-row">
+        <label>
+          Search Reference
+          <input
+            type="text"
+            [(ngModel)]="searchQuery"
+            (keyup.enter)="loadJournals()"
+            placeholder="Transaction or Journal ID..."
+          />
+        </label>
+        <label>
+          From
+          <input type="date" [(ngModel)]="fromDate" (change)="loadJournals()" />
+        </label>
+        <label>
+          To
+          <input type="date" [(ngModel)]="toDate" (change)="loadJournals()" />
+        </label>
+        <button type="button" class="secondary-button" (click)="loadJournals()">Filter</button>
+      </div>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Journal #</th>
+            <th>Ref / Entry</th>
+            <th>Debit Account</th>
+            <th>Credit Account</th>
+            <th>Amount</th>
+            <th>Description</th>
+            <th>Date</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let j of journals">
+            <td><strong>{{ j.entryNumber || j.id }}</strong></td>
+            <td>{{ j.transactionReference || j.entryType || 'General Entry' }}</td>
+            <td><code>{{ j.debitAccount || 'Accounts Receivable' }}</code></td>
+            <td><code>{{ j.creditAccount || 'Platform Revenue' }}</code></td>
+            <td><strong>{{ j.currency || 'KES' }} {{ j.amount | number:'1.2-2' }}</strong></td>
+            <td>{{ j.description || 'System Entry' }}</td>
+            <td>{{ j.createdAt | date:'short' }}</td>
+            <td>
+              <button type="button" class="link-button" (click)="inspectJournal(j.id)">Details</button>
+            </td>
+          </tr>
+          <tr *ngIf="journals.length === 0">
+            <td colspan="8" class="empty-cell">No journal records found.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Journal Detail Drawer -->
+    <div *ngIf="selectedJournal" class="drawer-backdrop" (click)="selectedJournal = null">
+      <aside class="detail-drawer" (click)="$event.stopPropagation()">
+        <button class="drawer-close" type="button" (click)="selectedJournal = null">Close</button>
+        <h2>Journal Entry Detail</h2>
+        <dl>
+          <dt>Journal ID</dt>
+          <dd>{{ selectedJournal?.id }}</dd>
+          <dt>Entry Number</dt>
+          <dd>{{ selectedJournal?.entryNumber || 'Not available' }}</dd>
+          <dt>Reference</dt>
+          <dd>{{ selectedJournal?.transactionReference || 'Not available' }}</dd>
+          <dt>Debit Account</dt>
+          <dd>{{ selectedJournal?.debitAccount || 'Not available' }}</dd>
+          <dt>Credit Account</dt>
+          <dd>{{ selectedJournal?.creditAccount || 'Not available' }}</dd>
+          <dt>Amount</dt>
+          <dd>{{ selectedJournal?.currency }} {{ selectedJournal?.amount | number:'1.2-2' }}</dd>
+          <dt>Description</dt>
+          <dd>{{ selectedJournal?.description || 'Not available' }}</dd>
+          <dt>Timestamp</dt>
+          <dd>{{ selectedJournal?.createdAt | date:'medium' }}</dd>
+        </dl>
+      </aside>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- TAB 3: DISPUTES & REFUNDS -->
+  <!-- ========================================== -->
+  <div *ngIf="!loading && activeTab === 'disputes'" class="tab-content">
+    <div class="split-header">
+      <h3>Customer Disputes & Chargebacks</h3>
+      <div class="refund-request-box">
+        <label>
+          Process Full Refund:
+          <input
+            type="text"
+            [(ngModel)]="refundPaymentId"
+            placeholder="Payment ID"
+          />
+        </label>
+        <button
+          type="button"
+          class="secondary-button"
+          [disabled]="!refundPaymentId.trim() || actionLoading"
+          (click)="requestRefund()"
+        >
+          Request Refund
+        </button>
+      </div>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Dispute ID</th>
+            <th>Payment ID</th>
+            <th>Claimant</th>
+            <th>Amount</th>
+            <th>Reason</th>
+            <th>Status</th>
+            <th>Hold Cleared</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let d of disputes">
+            <td><strong>{{ d.id }}</strong></td>
+            <td>{{ d.paymentId || 'Not linked' }}</td>
+            <td>{{ d.claimant || 'Cardholder' }}</td>
+            <td><strong>{{ d.currency }} {{ d.amount | number:'1.2-2' }}</strong></td>
+            <td>{{ d.reason || 'Not specified' }}</td>
+            <td>
+              <span class="status-badge" [ngClass]="d.status.toLowerCase()">{{ d.status }}</span>
+            </td>
+            <td>
+              <span [class.text-success]="d.clearForSettlement" [class.text-danger]="!d.clearForSettlement">
+                {{ d.clearForSettlement ? 'YES' : 'NO (HELD)' }}
+              </span>
+            </td>
+            <td>
+              <button type="button" class="primary-button btn-sm" (click)="openReviewDispute(d)">
+                Review
+              </button>
+            </td>
+          </tr>
+          <tr *ngIf="disputes.length === 0">
+            <td colspan="8" class="empty-cell">No dispute records currently recorded.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-divider">
+      <h3>Refund History</h3>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Refund ID</th>
+            <th>Payment ID</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th>Date</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of refunds">
+            <td><strong>{{ r.id }}</strong></td>
+            <td>{{ r.paymentId }}</td>
+            <td><strong>{{ r.currency }} {{ r.amount | number:'1.2-2' }}</strong></td>
+            <td><span class="status-badge" [ngClass]="r.status.toLowerCase()">{{ r.status }}</span></td>
+            <td>{{ r.createdAt | date:'short' }}</td>
+          </tr>
+          <tr *ngIf="refunds.length === 0">
+            <td colspan="5" class="empty-cell">No refund transactions found.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Review Dispute Modal -->
+    <div *ngIf="selectedDispute" class="modal-backdrop" (click)="selectedDispute = null">
+      <div class="modal-card" (click)="$event.stopPropagation()">
+        <h3>Review Dispute: {{ selectedDispute?.id }}</h3>
+        <p>Claim amount: <strong>{{ selectedDispute?.currency }} {{ selectedDispute?.amount | number:'1.2-2' }}</strong></p>
+        <label>
+          Review Decision Note
+          <textarea
+            [(ngModel)]="disputeReviewNote"
+            rows="3"
+            placeholder="Add internal evaluation notes and resolution justification..."
+          ></textarea>
+        </label>
+        <label class="checkbox-label">
+          <input type="checkbox" [(ngModel)]="disputeClearForSettlement" />
+          <span>Clear organization funds for settlement (release hold)</span>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="secondary-button" (click)="selectedDispute = null">Cancel</button>
+          <button
+            type="button"
+            class="primary-button"
+            [disabled]="actionLoading"
+            (click)="submitDisputeReview()"
+          >
+            Submit Review
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- TAB 4: RECONCILIATION -->
+  <!-- ========================================== -->
+  <div *ngIf="!loading && activeTab === 'reconciliation'" class="tab-content">
+    <div class="toolbar">
+      <div class="filters-row">
+        <label>
+          From
+          <input type="date" [(ngModel)]="fromDate" (change)="loadReconciliation()" />
+        </label>
+        <label>
+          To
+          <input type="date" [(ngModel)]="toDate" (change)="loadReconciliation()" />
+        </label>
+        <button type="button" class="secondary-button" (click)="loadReconciliation()">Update Report</button>
+      </div>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Date / ID</th>
+            <th>Gateway Provider</th>
+            <th>Mode</th>
+            <th>Internal Ledger Total</th>
+            <th>Provider Cleared Total</th>
+            <th>Variance</th>
+            <th>Reconciliation Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let rec of reconciliationRecords">
+            <td><strong>{{ rec.date || rec.id }}</strong></td>
+            <td>{{ rec.provider || 'ALL' }}</td>
+            <td><span class="mode-badge">{{ rec.providerMode || 'LIVE' }}</span></td>
+            <td>{{ rec.currency || 'KES' }} {{ (rec.internalTotal || 0) | number:'1.2-2' }}</td>
+            <td>{{ rec.currency || 'KES' }} {{ (rec.providerTotal || 0) | number:'1.2-2' }}</td>
+            <td [class.text-danger]="rec.difference && rec.difference !== 0">
+              <strong>{{ rec.currency || 'KES' }} {{ (rec.difference || 0) | number:'1.2-2' }}</strong>
+            </td>
+            <td>
+              <span class="status-badge" [ngClass]="rec.status?.toLowerCase() || 'balanced'">
+                {{ rec.status || 'BALANCED' }}
+              </span>
+            </td>
+          </tr>
+          <tr *ngIf="reconciliationRecords.length === 0">
+            <td colspan="7" class="empty-cell">No reconciliation records available for this date period.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- External Payout Modal -->
+    <div *ngIf="showPayoutModal" class="modal-backdrop" (click)="showPayoutModal = false">
+      <div class="modal-card" (click)="$event.stopPropagation()">
+        <h3>Record External Manual Payout</h3>
+        <p>Record a payout performed outside automated settlement batches (e.g. wire transfer, direct check).</p>
+        <label>
+          Organization ID
+          <input type="text" [(ngModel)]="externalPayoutOrgId" placeholder="Organization UUID" />
+        </label>
+        <label>
+          Amount
+          <input type="number" [(ngModel)]="externalPayoutAmount" placeholder="Amount" />
+        </label>
+        <label>
+          Reference / Note
+          <input type="text" [(ngModel)]="externalPayoutReference" placeholder="Bank receipt or transfer reference" />
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="secondary-button" (click)="showPayoutModal = false">Cancel</button>
+          <button
+            type="button"
+            class="primary-button"
+            [disabled]="!externalPayoutOrgId.trim() || !externalPayoutAmount || actionLoading"
+            (click)="submitExternalPayout()"
+          >
+            Record Payout
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- TAB 5: BENEFICIARIES & RULES -->
+  <!-- ========================================== -->
+  <div *ngIf="!loading && activeTab === 'beneficiaries'" class="tab-content">
+    <div class="table-divider">
+      <h3>Settlement Beneficiaries & Payout Accounts</h3>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Beneficiary ID</th>
+            <th>Organization</th>
+            <th>Type</th>
+            <th>Account Details</th>
+            <th>Bank / Provider</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let b of beneficiaries">
+            <td><strong>{{ b.id }}</strong></td>
+            <td>{{ b.organizationName || b.organizationId || 'Not provided' }}</td>
+            <td><span class="mode-badge">{{ b.accountType || 'BANK' }}</span></td>
+            <td>
+              <div>{{ b.accountName }}</div>
+              <code>{{ b.accountNumber }}</code>
+            </td>
+            <td>{{ b.bankName || b.bankCode || 'Not provided' }}</td>
+            <td>
+              <span class="status-badge" [ngClass]="b.status.toLowerCase()">{{ b.status }}</span>
+            </td>
+            <td class="action-cell">
+              <button
+                *ngIf="b.status === 'PENDING_REVIEW'"
+                type="button"
+                class="primary-button btn-sm"
+                [disabled]="actionLoading"
+                (click)="reviewBeneficiary(b.id, 'APPROVED')"
+              >
+                Approve
+              </button>
+              <button
+                *ngIf="b.status === 'PENDING_REVIEW'"
+                type="button"
+                class="secondary-button btn-sm text-danger"
+                [disabled]="actionLoading"
+                (click)="reviewBeneficiary(b.id, 'REJECTED')"
+              >
+                Reject
+              </button>
+            </td>
+          </tr>
+          <tr *ngIf="beneficiaries.length === 0">
+            <td colspan="7" class="empty-cell">No registered settlement beneficiaries.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-divider">
+      <h3>Platform Commission Rules</h3>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Rule Name</th>
+            <th>Applies To</th>
+            <th>Percentage</th>
+            <th>Fixed Cut</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let cr of commissionRules">
+            <td><strong>{{ cr.name }}</strong></td>
+            <td>{{ cr.organizationType || 'ALL' }}</td>
+            <td>{{ cr.percentage ?? 0 }}%</td>
+            <td>{{ cr.currency || 'KES' }} {{ (cr.fixedAmount ?? 0) | number:'1.2-2' }}</td>
+            <td>
+              <span class="status-badge" [ngClass]="cr.active ? 'completed' : 'failed'">
+                {{ cr.active ? 'ACTIVE' : 'INACTIVE' }}
+              </span>
+            </td>
+            <td>
+              <button
+                *ngIf="cr.active"
+                type="button"
+                class="secondary-button btn-sm"
+                [disabled]="actionLoading"
+                (click)="deactivateRule(cr.id)"
+              >
+                Deactivate
+              </button>
+            </td>
+          </tr>
+          <tr *ngIf="commissionRules.length === 0">
+            <td colspan="6" class="empty-cell">No custom commission rules configured.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Create Commission Rule Modal -->
+    <div *ngIf="showRuleModal" class="modal-backdrop" (click)="showRuleModal = false">
+      <div class="modal-card" (click)="$event.stopPropagation()">
+        <h3>Add Commission Rule</h3>
+        <label>
+          Rule Name
+          <input type="text" [(ngModel)]="newRule.name" placeholder="e.g. Standard Distributor Tier" />
+        </label>
+        <label>
+          Commission Percentage (%)
+          <input type="number" [(ngModel)]="newRule.percentage" placeholder="2.5" />
+        </label>
+        <label>
+          Fixed Fee (KES)
+          <input type="number" [(ngModel)]="newRule.fixedAmount" placeholder="0" />
+        </label>
+        <label>
+          Applies to Organization Type
+          <select [(ngModel)]="newRule.organizationType">
+            <option value="DISTRIBUTOR">Distributor</option>
+            <option value="MANUFACTURER">Manufacturer</option>
+          </select>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="secondary-button" (click)="showRuleModal = false">Cancel</button>
+          <button
+            type="button"
+            class="primary-button"
+            [disabled]="!newRule.name.trim() || actionLoading"
+            (click)="submitCommissionRule()"
+          >
+            Create Rule
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- TAB 6: WEBHOOK EVENTS -->
+  <!-- ========================================== -->
+  <div *ngIf="!loading && activeTab === 'webhooks'" class="tab-content">
+    <div class="toolbar">
+      <div class="filters-row">
+        <label>
+          Status
+          <select [(ngModel)]="statusFilter" (change)="loadWebhooks()">
+            <option value="">All Statuses</option>
+            <option value="RECEIVED">Received</option>
+            <option value="PROCESSED">Processed</option>
+            <option value="FAILED">Failed</option>
+          </select>
+        </label>
+        <button type="button" class="secondary-button" (click)="loadWebhooks()">Refresh</button>
+      </div>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Event ID</th>
+            <th>Gateway</th>
+            <th>Event Type</th>
+            <th>Reference</th>
+            <th>Status</th>
+            <th>Error</th>
+            <th>Received At</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let w of webhookEvents">
+            <td><strong>{{ w.id }}</strong></td>
+            <td>{{ w.provider || 'PAYMENT GATEWAY' }}</td>
+            <td><code>{{ w.eventType }}</code></td>
+            <td>{{ w.eventReference || 'N/A' }}</td>
+            <td><span class="status-badge" [ngClass]="w.status.toLowerCase()">{{ w.status }}</span></td>
+            <td><small class="text-danger">{{ w.errorMessage || 'None' }}</small></td>
+            <td>{{ w.receivedAt | date:'short' }}</td>
+            <td>
+              <button
+                *ngIf="w.status === 'FAILED'"
+                type="button"
+                class="secondary-button btn-sm"
+                [disabled]="actionLoading"
+                (click)="retryWebhook(w.id)"
+              >
+                Retry
+              </button>
+            </td>
+          </tr>
+          <tr *ngIf="webhookEvents.length === 0">
+            <td colspan="8" class="empty-cell">No webhook logs available.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Pagination Footer -->
+  <footer class="pagination" *ngIf="totalPages > 1">
+    <span>Page {{ page + 1 }} of {{ totalPages }} ({{ totalElements }} items)</span>
+    <button
+      type="button"
+      class="secondary-button"
+      [disabled]="page === 0"
+      (click)="changePage(-1)"
+    >
+      Previous
+    </button>
+    <button
+      type="button"
+      class="secondary-button"
+      [disabled]="page >= totalPages - 1"
+      (click)="changePage(1)"
+    >
+      Next
+    </button>
+  </footer>
+</section>

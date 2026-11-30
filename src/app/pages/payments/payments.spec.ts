@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
-import { vi } from 'vitest';
+import { vi, describe, beforeEach, it, expect } from 'vitest';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { Payment } from '../../models/payment.model';
 import { PaymentsService } from '../../services/payments';
+import { FinancialOperationsService } from '../../services/financial-operations';
 import { Payments } from './payments';
 
 describe('Payments', () => {
@@ -14,51 +16,98 @@ describe('Payments', () => {
     amount: 1250,
     currency: 'KES',
     method: 'MPESA',
-    status: 'PAID'
+    status: 'PAID',
+    transactionType: 'CUSTOMER_ORDER',
+    provider: 'DARAJA',
+    providerMode: 'LIVE'
   };
 
   let component: Payments;
-  let getPayments: ReturnType<typeof vi.fn>;
+  let getActivity: ReturnType<typeof vi.fn>;
   let getPayment: ReturnType<typeof vi.fn>;
+  let routerMock: { navigate: ReturnType<typeof vi.fn> };
+  let routeMock: { snapshot: { queryParamMap: { get: ReturnType<typeof vi.fn> } } };
 
   beforeEach(() => {
-    getPayments = vi.fn(() => of({
+    getActivity = vi.fn(() => of({
       content: [payment],
       totalElements: 1,
       totalPages: 1
     }));
     getPayment = vi.fn(() => of(payment));
+    routerMock = { navigate: vi.fn() };
+    routeMock = { snapshot: { queryParamMap: { get: vi.fn(() => null) } } };
 
     TestBed.configureTestingModule({
       imports: [Payments],
       providers: [
         {
           provide: PaymentsService,
-          useValue: { getPayments, getPayment }
-        }
+          useValue: { getActivity, getPayment }
+        },
+        {
+          provide: FinancialOperationsService,
+          useValue: {
+            getSettlements: vi.fn(() => of({ content: [] })),
+            getBatches: vi.fn(() => of([]))
+          }
+        },
+        { provide: Router, useValue: routerMock },
+        { provide: ActivatedRoute, useValue: routeMock }
       ]
     });
 
     component = TestBed.createComponent(Payments).componentInstance;
   });
 
-  it('loads payments from the backend with paging and search', () => {
-    component.loadPayments();
+  it('loads payment activity on init', () => {
+    component.ngOnInit();
 
-    expect(getPayments).toHaveBeenCalledWith(
-      0,
-      20,
-      ''
-    );
+    expect(getActivity).toHaveBeenCalled();
     expect(component.payments).toEqual([payment]);
     expect(component.totalElements).toBe(1);
+    expect(component.currentSection).toBe('activity');
   });
 
-  it('loads payment details from the backend', () => {
-    component.viewPayment('payment-id');
+  it('initializes to operations section if queryParam tab=operations', () => {
+    routeMock.snapshot.queryParamMap.get.mockReturnValue('operations');
+    component.ngOnInit();
+
+    expect(component.currentSection).toBe('operations');
+  });
+
+  it('switches between activity and operations sections', () => {
+    component.setSection('operations');
+
+    expect(component.currentSection).toBe('operations');
+    expect(routerMock.navigate).toHaveBeenCalledWith([], {
+      queryParams: { tab: 'operations' },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
+
+    component.setSection('activity');
+    expect(component.currentSection).toBe('activity');
+    expect(routerMock.navigate).toHaveBeenCalledWith([], {
+      queryParams: { tab: 'activity' },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
+  });
+
+  it('loads payment details for a customer order', () => {
+    component.openDetail(payment);
 
     expect(getPayment).toHaveBeenCalledWith('payment-id');
-    expect(component.selectedPayment).toEqual(payment);
-    expect(component.loadingPayment).toBe(false);
+    expect(component.selected).toEqual(payment);
+    expect(component.detailLoading).toBe(false);
+  });
+
+  it('closes detail drawer', () => {
+    component.selected = payment;
+    component.closeDetail();
+
+    expect(component.selected).toBeNull();
+    expect(component.detailError).toBe('');
   });
 });

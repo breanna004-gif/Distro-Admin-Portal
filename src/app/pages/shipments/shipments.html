@@ -317,7 +317,6 @@
     </section>
 
     <section class="detail-section" *ngIf="canCorrectLocation(shipment)">
-      <h3>Correct location</h3>
       <button *ngIf="!editingLocation" class="secondary-button" type="button"
         (click)="startLocationEdit(shipment)">Edit location</button>
       <ng-container *ngIf="editingLocation">
