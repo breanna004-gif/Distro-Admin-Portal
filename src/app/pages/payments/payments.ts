@@ -1,13 +1,24 @@
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { PaymentsService } from '../../services/payments';
 import { Payment } from '../../models/payment.model';
+import { FinancialOperations } from '../financial-operations/financial-operations';
 
-@Component({ selector: 'app-payments', imports: [FormsModule, DecimalPipe, DatePipe], templateUrl: './payments.html', styleUrl: './payments.css' })
+@Component({
+  selector: 'app-payments',
+  imports: [FormsModule, DecimalPipe, DatePipe, FinancialOperations],
+  templateUrl: './payments.html',
+  styleUrl: './payments.css'
+})
 export class Payments implements OnInit {
   private service = inject(PaymentsService);
   private cdr = inject(ChangeDetectorRef);
+  private route = inject(ActivatedRoute, { optional: true });
+  private router = inject(Router, { optional: true });
+
+  currentSection: 'activity' | 'operations' = 'activity';
   payments: Payment[] = [];
   selected: Payment | null = null;
   loading = false; detailLoading = false; error = ''; detailError = '';
@@ -20,7 +31,21 @@ export class Payments implements OnInit {
     const from = new Date(to.getTime() - 7 * 86400000);
     this.filters = { from: this.localDate(from), to: this.localDate(to), transactionType: '', provider: '', providerMode: '', status: '', organizationId: '', search: '' };
   }
-  ngOnInit(): void { this.applyFilters(); }
+  ngOnInit(): void {
+    const initialTab = this.route?.snapshot.queryParamMap.get('tab');
+    if (initialTab === 'operations') {
+      this.currentSection = 'operations';
+    }
+    this.applyFilters();
+  }
+  setSection(section: 'activity' | 'operations'): void {
+    this.currentSection = section;
+    this.router?.navigate([], {
+      queryParams: { tab: section },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
+  }
   private localDate(date: Date): string { return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`; }
   private iso(value: string, end = false): string { if (!value) return ''; const date = new Date(value + 'T00:00:00Z'); if (end) date.setUTCDate(date.getUTCDate() + 1); return date.toISOString().replace('.000Z', 'Z'); }
   applyFilters(): void {

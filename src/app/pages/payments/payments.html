@@ -1,23 +1,57 @@
 <section class="payments-page">
-  <header class="page-header"><div><h1>Payment activity</h1><p>Stored LogiFlow activity for collections, allocations, settlements and post-collection events.</p></div></header>
-  <form class="activity-filters" (ngSubmit)="applyFilters()">
-    <label>From<input type="date" name="from" [(ngModel)]="filters['from']"></label>
-    <label>To (inclusive)<input type="date" name="to" [(ngModel)]="filters['to']"></label>
-    <label>Flow<select name="transactionType" [(ngModel)]="filters['transactionType']"><option value="">All flows</option><option value="CUSTOMER_ORDER">Customer order</option><option value="MARKETPLACE_CHECKOUT">Marketplace checkout</option></select></label>
-    <label>Provider<select name="provider" [(ngModel)]="filters['provider']"><option value="">All providers</option><option>PAYSTACK</option><option>DARAJA</option><option>DEMO</option></select></label>
-    <label>Mode<select name="providerMode" [(ngModel)]="filters['providerMode']"><option value="">All modes</option><option>TEST</option><option>LIVE</option></select></label>
-    <label>Status<input name="status" [(ngModel)]="filters['status']" placeholder="e.g. SUCCESS"></label>
-    <label>Organization ID<input name="organizationId" [(ngModel)]="filters['organizationId']" placeholder="Organization UUID"></label>
-    <label class="search-field">Search<input name="search" maxlength="120" [(ngModel)]="filters['search']" placeholder="Reference, ID, context..."></label>
-    <div class="filter-actions"><button class="primary-button" type="submit">Apply filters</button><button type="button" class="secondary-button" (click)="resetFilters()">Reset</button></div>
-  </form>
-  @if (error) { <div class="alert-error"><span>{{ error }}</span><button type="button" (click)="loadActivity()">Retry</button></div> }
-  <div class="results-heading"><h2>Unified activity</h2><span>{{totalElements}} records</span><button type="button" class="secondary-button" (click)="loadActivity()">Refresh</button></div>
-  @if (loading) { <div class="skeleton-list" aria-label="Loading activity"><div></div><div></div><div></div><div></div></div> }
-  @else if (!payments.length) { <div class="empty-state"><h3>No activity found</h3><p>Try changing the filters or date range.</p><button type="button" class="secondary-button" (click)="resetFilters()">Change filters</button></div> }
-  @else { <div class="table-scroll"><table><thead><tr><th>Transaction</th><th>Flow</th><th>Organization / context</th><th>Amount</th><th>Mode</th><th>Status</th><th>Allocation / follow-up</th><th></th></tr></thead><tbody>
-    @for (p of payments; track p.id) { <tr><td><strong>{{p.id}}</strong><small>{{p.transactionReference || 'Not available'}}</small><small>{{p.paymentDate | date:'medium'}}</small></td><td>{{label(p.transactionType)}}</td><td>{{p.organizationName || p.context || 'Not available'}}</td><td><strong>{{p.currency || 'Not available'}} {{p.amount | number:'1.2-2'}}</strong>@if(p.allocationTotals?.organizationPayable !== undefined){<small>Payable (internal): {{p.currency}} {{p.allocationTotals?.organizationPayable | number:'1.2-2'}}</small>}</td><td><span class="mode-badge" [class.test-mode]="mode(p)==='TEST'" [class.live-mode]="mode(p)==='LIVE'" [class.demo-mode]="mode(p)==='DEMO'">{{mode(p)}}</span><small>{{p.provider || 'Not available'}}</small></td><td><span class="status-badge">{{p.status}}</span></td><td>@if(p.allocationTotals){<small>Gross {{p.allocationTotals.gross ?? 'Not available'}} &middot; fees {{p.allocationTotals.providerFee ?? 'Not available'}} &middot; commission {{p.allocationTotals.platformCommission ?? 'Not available'}}</small>}@if(p.settlementStates?.length){<small>Settlements: {{p.settlementStates?.join(', ')}}</small>}@if(p.refundStates?.length){<small>Refunds: {{p.refundStates?.join(', ')}} &middot; {{p.refundAmount ?? 0}} {{p.currency}}</small>}@if(p.disputeCount !== undefined){<small>{{p.disputeCount}} disputes</small>}@if(!p.allocationTotals && !p.settlementStates?.length && !p.refundStates?.length && p.disputeCount === undefined){<small>Not available</small>}</td><td><button type="button" class="link-button" (click)="openDetail(p)">Details</button></td></tr> }
-  </tbody></table></div>
-  <footer class="pagination"><span>Page {{page + 1}} of {{totalPages || 1}}</span><button type="button" class="secondary-button" [disabled]="page === 0" (click)="changePage(-1)">Previous</button><button type="button" class="secondary-button" [disabled]="page >= totalPages - 1" (click)="changePage(1)">Next</button></footer> }
-  @if (selected) { <div class="drawer-backdrop" (click)="closeDetail()"><aside class="detail-drawer" (click)="$event.stopPropagation()"><button class="drawer-close" type="button" (click)="closeDetail()">Close</button><h2>Activity detail</h2>@if(detailLoading){<p>Loading stored record&hellip;</p>}@if(detailError){<div class="alert-error">{{detailError}}<button type="button" (click)="openDetail(selected!)">Retry</button></div>}@if(!detailLoading && !detailError){<dl><dt>Transaction</dt><dd>{{selected.id}}</dd><dt>Type</dt><dd>{{label(selected.transactionType)}}</dd><dt>Provider and mode</dt><dd>{{value(selected.provider)}} &middot; {{mode(selected)}}</dd><dt>Status</dt><dd>{{selected.status}}</dd><dt>Amount</dt><dd>{{selected.currency}} {{selected.amount | number:'1.2-2'}}</dd><dt>Reference</dt><dd>{{value(selected.transactionReference)}}</dd><dt>Organization</dt><dd>{{value(selected.organizationName)}}</dd><dt>Initiating user</dt><dd>{{value(selected.initiatingUser)}}</dd><dt>Context</dt><dd>{{value(selected.context)}}</dd>@if(selected.allocationTotals){<dt>Gross</dt><dd>{{selected.currency}} {{selected.allocationTotals.gross ?? 'Not available'}}</dd><dt>Provider fee</dt><dd>{{selected.currency}} {{selected.allocationTotals.providerFee ?? 'Not available'}}</dd><dt>Commission</dt><dd>{{selected.currency}} {{selected.allocationTotals.platformCommission ?? 'Not available'}}</dd><dt>Organization payable (internal)</dt><dd>{{selected.currency}} {{selected.allocationTotals.organizationPayable ?? 'Not available'}}</dd>}<dt>Settlement states</dt><dd>{{selected.settlementStates?.join(', ') || 'Not available'}}</dd><dt>Refund amount / state</dt><dd>{{selected.refundAmount ?? 'Not available'}} {{selected.currency}} &middot; {{selected.refundStates?.join(', ') || 'Not available'}}</dd><dt>Disputes</dt><dd>{{selected.disputeCount ?? 'Not available'}}</dd><dt>Created</dt><dd>{{selected.createdAt | date:'medium'}}</dd></dl>}</aside></div> }
+  <header class="page-header">
+    <div>
+      <h1>Payments & Treasury</h1>
+      <p>Manage payment collections, transaction activity, settlement batches, ledger journals, and gateway reconciliation.</p>
+    </div>
+  </header>
+
+  <!-- Sub-Navigation -->
+  <nav class="payments-subnav" aria-label="Payments views">
+    <button
+      type="button"
+      class="subnav-btn"
+      [class.active]="currentSection === 'activity'"
+      (click)="setSection('activity')"
+    >
+      Payment Activity & Collections
+    </button>
+    <button
+      type="button"
+      class="subnav-btn"
+      [class.active]="currentSection === 'operations'"
+      (click)="setSection('operations')"
+    >
+      Financial Operations & Treasury
+    </button>
+  </nav>
+
+  <!-- SECTION 1: ACTIVITY & COLLECTIONS -->
+  @if (currentSection === 'activity') {
+    <form class="activity-filters" (ngSubmit)="applyFilters()">
+      <label>From<input type="date" name="from" [(ngModel)]="filters['from']"></label>
+      <label>To (inclusive)<input type="date" name="to" [(ngModel)]="filters['to']"></label>
+      <label>Flow<select name="transactionType" [(ngModel)]="filters['transactionType']"><option value="">All flows</option><option value="CUSTOMER_ORDER">Customer order</option><option value="MARKETPLACE_CHECKOUT">Marketplace checkout</option></select></label>
+      <label>Provider<select name="provider" [(ngModel)]="filters['provider']"><option value="">All providers</option><option>PAYSTACK</option><option>DARAJA</option><option>DEMO</option></select></label>
+      <label>Mode<select name="providerMode" [(ngModel)]="filters['providerMode']"><option value="">All modes</option><option>TEST</option><option>LIVE</option></select></label>
+      <label>Status<input name="status" [(ngModel)]="filters['status']" placeholder="e.g. SUCCESS"></label>
+      <label>Organization ID<input name="organizationId" [(ngModel)]="filters['organizationId']" placeholder="Organization UUID"></label>
+      <label class="search-field">Search<input name="search" maxlength="120" [(ngModel)]="filters['search']" placeholder="Reference, ID, context..."></label>
+      <div class="filter-actions"><button class="primary-button" type="submit">Apply filters</button><button type="button" class="secondary-button" (click)="resetFilters()">Reset</button></div>
+    </form>
+    @if (error) { <div class="alert-error"><span>{{ error }}</span><button type="button" (click)="loadActivity()">Retry</button></div> }
+    <div class="results-heading"><h2>Unified activity</h2><span>{{totalElements}} records</span><button type="button" class="secondary-button" (click)="loadActivity()">Refresh</button></div>
+    @if (loading) { <div class="skeleton-list" aria-label="Loading activity"><div></div><div></div><div></div><div></div></div> }
+    @else if (!payments.length) { <div class="empty-state"><h3>No activity found</h3><p>Try changing the filters or date range.</p><button type="button" class="secondary-button" (click)="resetFilters()">Change filters</button></div> }
+    @else { <div class="table-scroll"><table><thead><tr><th>Transaction</th><th>Flow</th><th>Organization / context</th><th>Amount</th><th>Mode</th><th>Status</th><th>Allocation / follow-up</th><th></th></tr></thead><tbody>
+      @for (p of payments; track p.id) { <tr><td><strong>{{p.id}}</strong><small>{{p.transactionReference || 'Not available'}}</small><small>{{p.paymentDate | date:'medium'}}</small></td><td>{{label(p.transactionType)}}</td><td>{{p.organizationName || p.context || 'Not available'}}</td><td><strong>{{p.currency || 'Not available'}} {{p.amount | number:'1.2-2'}}</strong>@if(p.allocationTotals?.organizationPayable !== undefined){<small>Payable (internal): {{p.currency}} {{p.allocationTotals?.organizationPayable | number:'1.2-2'}}</small>}</td><td><span class="mode-badge" [class.test-mode]="mode(p)==='TEST'" [class.live-mode]="mode(p)==='LIVE'" [class.demo-mode]="mode(p)==='DEMO'">{{mode(p)}}</span><small>{{p.provider || 'Not available'}}</small></td><td><span class="status-badge">{{p.status}}</span></td><td>@if(p.allocationTotals){<small>Gross {{p.allocationTotals.gross ?? 'Not available'}} &middot; fees {{p.allocationTotals.providerFee ?? 'Not available'}} &middot; commission {{p.allocationTotals.platformCommission ?? 'Not available'}}</small>}@if(p.settlementStates?.length){<small>Settlements: {{p.settlementStates?.join(', ')}}</small>}@if(p.refundStates?.length){<small>Refunds: {{p.refundStates?.join(', ')}} &middot; {{p.refundAmount ?? 0}} {{p.currency}}</small>}@if(p.disputeCount !== undefined){<small>{{p.disputeCount}} disputes</small>}@if(!p.allocationTotals && !p.settlementStates?.length && !p.refundStates?.length && p.disputeCount === undefined){<small>Not available</small>}</td><td><button type="button" class="link-button" (click)="openDetail(p)">Details</button></td></tr> }
+    </tbody></table></div>
+    <footer class="pagination"><span>Page {{page + 1}} of {{totalPages || 1}}</span><button type="button" class="secondary-button" [disabled]="page === 0" (click)="changePage(-1)">Previous</button><button type="button" class="secondary-button" [disabled]="page >= totalPages - 1" (click)="changePage(1)">Next</button></footer> }
+    @if (selected) { <div class="drawer-backdrop" (click)="closeDetail()"><aside class="detail-drawer" (click)="$event.stopPropagation()"><button class="drawer-close" type="button" (click)="closeDetail()">Close</button><h2>Activity detail</h2>@if(detailLoading){<p>Loading stored record&hellip;</p>}@if(detailError){<div class="alert-error">{{detailError}}<button type="button" (click)="openDetail(selected!)">Retry</button></div>}@if(!detailLoading && !detailError){<dl><dt>Transaction</dt><dd>{{selected.id}}</dd><dt>Type</dt><dd>{{label(selected.transactionType)}}</dd><dt>Provider and mode</dt><dd>{{value(selected.provider)}} &middot; {{mode(selected)}}</dd><dt>Status</dt><dd>{{selected.status}}</dd><dt>Amount</dt><dd>{{selected.currency}} {{selected.amount | number:'1.2-2'}}</dd><dt>Reference</dt><dd>{{value(selected.transactionReference)}}</dd><dt>Organization</dt><dd>{{value(selected.organizationName)}}</dd><dt>Initiating user</dt><dd>{{value(selected.initiatingUser)}}</dd><dt>Context</dt><dd>{{value(selected.context)}}</dd>@if(selected.allocationTotals){<dt>Gross</dt><dd>{{selected.currency}} {{selected.allocationTotals.gross ?? 'Not available'}}</dd><dt>Provider fee</dt><dd>{{selected.currency}} {{selected.allocationTotals.providerFee ?? 'Not available'}}</dd><dt>Commission</dt><dd>{{selected.currency}} {{selected.allocationTotals.platformCommission ?? 'Not available'}}</dd><dt>Organization payable (internal)</dt><dd>{{selected.currency}} {{selected.allocationTotals.organizationPayable ?? 'Not available'}}</dd>}<dt>Settlement states</dt><dd>{{selected.settlementStates?.join(', ') || 'Not available'}}</dd><dt>Refund amount / state</dt><dd>{{selected.refundAmount ?? 'Not available'}} {{selected.currency}} &middot; {{selected.refundStates?.join(', ') || 'Not available'}}</dd><dt>Disputes</dt><dd>{{selected.disputeCount ?? 'Not available'}}</dd><dt>Created</dt><dd>{{selected.createdAt | date:'medium'}}</dd></dl>}</aside></div> }
+  }
+
+  <!-- SECTION 2: FINANCIAL OPERATIONS & TREASURY -->
+  @if (currentSection === 'operations') {
+    <app-financial-operations></app-financial-operations>
+  }
 </section>

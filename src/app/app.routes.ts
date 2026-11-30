@@ -179,8 +179,8 @@ export const routes: Routes = [
       },
       {
         path: 'financial-operations',
-        component: FinancialOperations,
-        canActivate: [superAdminGuard]
+        redirectTo: 'payments',
+        pathMatch: 'full'
       },
 
       {
