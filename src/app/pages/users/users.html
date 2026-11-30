@@ -794,6 +794,22 @@
               </div>
 
 
+              @if (selectedUser.role === 'DRIVER' && selectedDriver) {
+
+                <div class="detail-item">
+
+                  <span class="detail-label">
+                    Driver approval
+                  </span>
+
+                  <strong>
+                    {{ driverStatusLabel(selectedDriver.status) }}
+                  </strong>
+
+                </div>
+
+              }
+
               <div class="detail-item">
 
                 <span class="detail-label">
@@ -819,7 +835,35 @@
 
         <!-- FOOTER -->
 
+        @if (driverActionMessage) {
+          <p class="driver-note" role="status">
+            {{ driverActionMessage }}
+          </p>
+        }
+
         <div class="modal-actions">
+
+          @if (selectedDriver?.status === 'PENDING') {
+            <button
+              type="button"
+              class="save-button"
+              (click)="approveSelectedDriver()"
+              [disabled]="approvingDriver"
+            >
+              {{ approvingDriver ? 'Approving…' : 'Approve driver' }}
+            </button>
+          }
+
+          @if (selectedDriver?.status === 'APPROVED' && selectedUser?.phoneVerified === false) {
+            <button
+              type="button"
+              class="save-button"
+              (click)="sendSelectedDriverLogin()"
+              [disabled]="approvingDriver"
+            >
+              {{ approvingDriver ? 'Sending…' : 'Email sign-in password' }}
+            </button>
+          }
 
           <button
             type="button"

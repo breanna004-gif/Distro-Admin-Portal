@@ -763,6 +763,56 @@
         </div>
 
 
+        @if (canDispatchOrder) {
+          <div class="demo-dispatch">
+            <h4>Dispatch a driver</h4>
+            <p>
+              Picks, packs, and sends this order out. The customer phone shows the delivery code. No M-Pesa charge.
+            </p>
+
+            <label>
+              Driver
+              <select [(ngModel)]="selectedDriverId">
+                <option value="">Select an approved driver</option>
+                @for (driver of approvedDrivers; track driver.id) {
+                  <option [value]="driver.id">{{ driver.fullName }}</option>
+                }
+              </select>
+            </label>
+
+            <label>
+              Vehicle
+              <select [(ngModel)]="selectedVehicleId">
+                <option value="">Select an active vehicle</option>
+                @for (vehicle of availableVehicles; track vehicle.id) {
+                  <option [value]="vehicle.id">{{ vehicle.registrationNumber }}</option>
+                }
+              </select>
+            </label>
+
+            <button
+              type="button"
+              class="dispatch-button"
+              [disabled]="dispatching || !selectedDriverId || !selectedVehicleId"
+              (click)="dispatchSelectedOrder()"
+            >
+              {{ dispatching ? 'Dispatching…' : 'Dispatch driver' }}
+            </button>
+
+            @if (deliveryOtp) {
+              <div class="demo-otp">
+                <span>Delivery code</span>
+                <strong>{{ deliveryOtp }}</strong>
+                <small>The customer phone shows the same code. The driver types it to finish the trip.</small>
+              </div>
+            }
+
+            @if (dispatchMessage) {
+              <p class="demo-dispatch-message">{{ dispatchMessage }}</p>
+            }
+          </div>
+        }
+
         <!-- Modal Footer -->
 
         <div class="modal-actions">

@@ -23,6 +23,8 @@ import {
   UserStatus
 } from '../../models/user.model';
 import { AuthService } from '../../services/auth';
+import { DriverManagementService } from '../../services/driver-management.service';
+import { Driver, DriverStatus } from '../../models/driver.model';
 
 
 @Component({
@@ -42,6 +44,7 @@ import { AuthService } from '../../services/auth';
 export class Users implements OnInit {
 
   private usersService = inject(UsersService);
+  private driverService = inject(DriverManagementService);
   private changeDetectorRef = inject(ChangeDetectorRef);
   private authService = inject(AuthService);
 
@@ -85,6 +88,9 @@ export class Users implements OnInit {
   showViewUserModal = false;
 
   selectedUser: User | null = null;
+  selectedDriver: Driver | null = null;
+  approvingDriver = false;
+  driverActionMessage = '';
 
   loadingUser = false;
 
@@ -500,9 +506,13 @@ export class Users implements OnInit {
         next: (user) => {
 
           this.selectedUser = user;
-
+          this.selectedDriver = null;
+          this.driverActionMessage = '';
           this.loadingUser = false;
           this.changeDetectorRef.markForCheck();
+          if (user.role === 'DRIVER') {
+            this.loadDriverApproval(user.id);
+          }
 
         },
 
@@ -540,6 +550,9 @@ export class Users implements OnInit {
     this.showViewUserModal = false;
 
     this.selectedUser = null;
+    this.selectedDriver = null;
+    this.driverActionMessage = '';
+    this.approvingDriver = false;
 
     this.viewUserError = '';
 
@@ -844,6 +857,90 @@ export class Users implements OnInit {
   // ============================================================
   // TRACK USER
   // ============================================================
+
+  sendSelectedDriverLogin(): void {
+    const driver = this.selectedDriver;
+    if (!driver || driver.status !== 'APPROVED' || this.approvingDriver) {
+      return;
+    }
+    this.approvingDriver = true;
+    this.driverActionMessage = '';
+    this.driverService.sendLoginEmail(driver.id).subscribe({
+      next: updated => {
+        this.selectedDriver = updated;
+        this.approvingDriver = false;
+        if (this.selectedUser) {
+          this.selectedUser = { ...this.selectedUser, phoneVerified: true };
+          this.replaceUser(this.selectedUser);
+        }
+        this.driverActionMessage =
+          `A temporary password was sent to ${updated.email}. They can change it in the driver app later.`;
+        this.changeDetectorRef.markForCheck();
+      },
+      error: error => {
+        this.approvingDriver = false;
+        this.driverActionMessage =
+          error?.error?.message || 'Unable to send the sign-in email.';
+        this.changeDetectorRef.markForCheck();
+      }
+    });
+  }
+
+  approveSelectedDriver(): void {
+    const driver = this.selectedDriver;
+    if (!driver || driver.status !== 'PENDING' || this.approvingDriver) {
+      return;
+    }
+    this.approvingDriver = true;
+    this.driverActionMessage = '';
+    this.driverService.updateDriverStatus(driver.id, 'APPROVED').subscribe({
+      next: updated => {
+        this.selectedDriver = updated;
+        this.approvingDriver = false;
+        if (this.selectedUser) {
+          this.selectedUser = { ...this.selectedUser, phoneVerified: true };
+          this.replaceUser(this.selectedUser);
+        }
+        this.driverActionMessage =
+          `${updated.fullName} is approved. A temporary password was sent to ${updated.email}. They can change it in the driver app later.`;
+        this.changeDetectorRef.markForCheck();
+      },
+      error: error => {
+        this.approvingDriver = false;
+        this.driverActionMessage =
+          error?.error?.message || 'Unable to approve this driver.';
+        this.changeDetectorRef.markForCheck();
+      }
+    });
+  }
+
+  driverStatusLabel(status: DriverStatus): string {
+    const labels: Record<DriverStatus, string> = {
+      PENDING: 'Pending approval',
+      APPROVED: 'Approved',
+      REJECTED: 'Rejected',
+      SUSPENDED: 'Suspended',
+      INACTIVE: 'Inactive'
+    };
+    return labels[status];
+  }
+
+  private loadDriverApproval(userId: string): void {
+    this.driverService.getDriverById(userId).subscribe({
+      next: driver => {
+        if (this.selectedUser?.id === userId) {
+          this.selectedDriver = driver;
+          this.changeDetectorRef.markForCheck();
+        }
+      },
+      error: () => {
+        if (this.selectedUser?.id === userId) {
+          this.selectedDriver = null;
+          this.changeDetectorRef.markForCheck();
+        }
+      }
+    });
+  }
 
   trackByUserId(
     index: number,

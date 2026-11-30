@@ -17,6 +17,19 @@ export interface OrdersPageResponse {
   size: number;
 }
 
+export interface DemoDispatchResponse {
+  orderId: string;
+  orderNumber: string;
+  orderStatus: string;
+  tripId: string;
+  tripNumber: string;
+  stopId: string;
+  driverName: string;
+  vehicleRegistration: string;
+  deliveryOtp: string;
+  message: string;
+}
+
 export interface OrderStatsResponse {
   totalOrders: number;
   activeOrders: number;
@@ -137,6 +150,18 @@ export class OrdersService {
       {
         headers: this.getHeaders()
       }
+    );
+  }
+
+  demoDispatch(
+    orderId: string,
+    driverId: string,
+    vehicleId: string
+  ): Observable<DemoDispatchResponse> {
+    return this.http.post<DemoDispatchResponse>(
+      `/api/v1/admin/orders/${orderId}/demo-dispatch`,
+      { driverId, vehicleId },
+      { headers: this.getHeaders() }
     );
   }
 

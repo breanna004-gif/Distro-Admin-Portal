@@ -92,6 +92,8 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 12px;
 }
 
 .brand-text {

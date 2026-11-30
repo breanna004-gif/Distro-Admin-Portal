@@ -65,4 +65,30 @@ describe('PaymentsService', () => {
       status: 'PAID'
     });
   });
+
+  it('fills a missing customer name from the order and user', () => {
+    let customerName = '';
+    service.getPayment('payment-id').subscribe(payment => {
+      customerName = payment.customerName;
+    });
+
+    httpTesting.expectOne('/api/v1/admin/payments/payment-id').flush({
+      id: 'payment-id',
+      orderId: 'order-id',
+      amount: 7,
+      currency: 'KES',
+      method: 'MPESA',
+      status: 'RECONCILED'
+    });
+    httpTesting.expectOne('/api/v1/orders/order-id').flush({
+      id: 'order-id',
+      customerId: 'customer-id'
+    });
+    httpTesting.expectOne('/api/admin/users/customer-id').flush({
+      id: 'customer-id',
+      fullName: 'Emmanuel Yator'
+    });
+
+    expect(customerName).toBe('Emmanuel Yator');
+  });
 });

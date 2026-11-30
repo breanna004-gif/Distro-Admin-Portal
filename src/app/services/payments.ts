@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
+
 import { Payment } from '../models/payment.model';
 
 interface PaymentApiRow extends Omit<Partial<Payment>, 'status'> {
@@ -43,20 +44,39 @@ export class PaymentsService {
       if (value !== undefined && value !== null && value !== '') params = params.set(key, String(value));
     });
     return this.http.get<{content: PaymentApiRow[]; totalElements: number; totalPages: number; number?: number; size?: number}>(`${this.apiUrl}/activity`, { params }).pipe(
-      map(page => ({ ...page, content: (page.content ?? []).map(displayPayment) }))
+      map(page => ({ ...page, content: (page.content ?? []).map(displayPayment) })),
+      switchMap(page => this.withCustomerNames(page.content).pipe(
+        map(content => ({ ...page, content }))
+      ))
     );
   }
 
   getPayments(page = 0, size = 20, search = ''): Observable<PaymentsPage | Payment[]> {
     let params = new HttpParams().set('page', page).set('size', size);
     if (search.trim()) params = params.set('search', search.trim());
-    return this.http.get<PaymentsPage | PaymentApiRow[]>(this.apiUrl, { params }).pipe(map(response =>
-      Array.isArray(response) ? response.map(displayPayment) : { ...response, content: (response.content ?? []).map(displayPayment) }
-    ));
+    return this.http.get<PaymentsPage | PaymentApiRow[]>(this.apiUrl, { params }).pipe(
+      map(response =>
+        Array.isArray(response)
+          ? response.map(displayPayment)
+          : { ...response, content: (response.content ?? []).map(displayPayment) }
+      ),
+      switchMap(response => {
+        if (Array.isArray(response)) {
+          return this.withCustomerNames(response);
+        }
+        return this.withCustomerNames(response.content).pipe(
+          map(content => ({ ...response, content }))
+        );
+      })
+    );
   }
 
   getPayment(paymentId: string): Observable<Payment> {
-    return this.http.get<PaymentApiRow>(`${this.apiUrl}/${paymentId}`).pipe(map(displayPayment));
+    return this.http.get<PaymentApiRow>(`${this.apiUrl}/${paymentId}`).pipe(
+      map(displayPayment),
+      switchMap(payment => this.withCustomerNames([payment])),
+      map(payments => payments[0])
+    );
   }
 
   getOrderPayments(orderId: string): Observable<Payment[]> {
@@ -70,5 +90,32 @@ export class PaymentsService {
   reversePayment(paymentId: string): Observable<Payment> {
     return this.http.post<Payment>(`${this.apiUrl}/${paymentId}/reverse`, {});
   }
-}
 
+  private withCustomerNames(payments: Payment[]): Observable<Payment[]> {
+    if (payments.length === 0) {
+      return of(payments);
+    }
+    return forkJoin(payments.map(payment => this.withCustomerName(payment)));
+  }
+
+  private withCustomerName(payment: Payment): Observable<Payment> {
+    if (payment.customerName?.trim() || !payment.orderId) {
+      return of(payment);
+    }
+    return this.http.get<{ customerId?: string }>(`/api/v1/orders/${payment.orderId}`).pipe(
+      switchMap(order => {
+        if (!order.customerId) {
+          return of(payment);
+        }
+        return this.http.get<{ fullName?: string }>(`/api/admin/users/${order.customerId}`).pipe(
+          map(user => ({
+            ...payment,
+            customerName: user.fullName?.trim() || payment.customerName
+          })),
+          catchError(() => of(payment))
+        );
+      }),
+      catchError(() => of(payment))
+    );
+  }
+}

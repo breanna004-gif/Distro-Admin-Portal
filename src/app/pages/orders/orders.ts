@@ -13,11 +13,16 @@ import {
 import { FormsModule } from '@angular/forms';
 
 import {
+  DemoDispatchResponse,
   OrdersService,
   OrderStatsResponse
 } from '../../services/orders';
 
 import { Order } from '../../models/order.model';
+import { Driver } from '../../models/driver.model';
+import { Vehicle } from '../../models/vehicle.model';
+import { DriverManagementService } from '../../services/driver-management.service';
+import { FleetManagementService } from '../../services/fleet-management.service';
 import { ReportColumn, ReportRow } from '../../models/report.model';
 import { ReportDownload } from '../../shared/components/report-download/report-download';
 
@@ -48,7 +53,17 @@ export class Orders implements OnInit {
   ];
 
   private ordersService = inject(OrdersService);
+  private driverService = inject(DriverManagementService);
+  private fleetService = inject(FleetManagementService);
   private changeDetectorRef = inject(ChangeDetectorRef);
+
+  drivers: Driver[] = [];
+  vehicles: Vehicle[] = [];
+  selectedDriverId = '';
+  selectedVehicleId = '';
+  dispatching = false;
+  dispatchMessage = '';
+  deliveryOtp = '';
 
   // ==========================================
   // DISPLAYED ORDERS
@@ -320,7 +335,13 @@ export class Orders implements OnInit {
 
     this.selectedOrder = null;
 
+    this.dispatchMessage = '';
+
+    this.deliveryOtp = '';
+
     this.loadingOrder = true;
+
+    this.loadDispatchCrew();
 
     this.showViewOrderModal = true;
 
@@ -360,6 +381,103 @@ export class Orders implements OnInit {
   // ==========================================
   // CLOSE VIEW MODAL
   // ==========================================
+
+  get approvedDrivers(): Driver[] {
+    return this.drivers.filter(driver => driver.status === 'APPROVED');
+  }
+
+  get availableVehicles(): Vehicle[] {
+    return this.vehicles.filter(vehicle =>
+      vehicle.status === 'AVAILABLE' || vehicle.status === 'ASSIGNED'
+    );
+  }
+
+  get canDispatchOrder(): boolean {
+    const status = this.selectedOrder?.status;
+    return status === 'PENDING'
+      || status === 'CONFIRMED'
+      || status === 'PROCESSING'
+      || status === 'READY_TO_PACK'
+      || status === 'AWAITING_DISPATCH'
+      || status === 'IN_TRANSIT';
+  }
+
+  loadDispatchCrew(): void {
+    this.driverService.getDrivers().subscribe({
+      next: drivers => {
+        this.drivers = drivers;
+        this.changeDetectorRef.markForCheck();
+      },
+      error: () => {
+        this.drivers = [];
+        this.changeDetectorRef.markForCheck();
+      }
+    });
+    this.fleetService.getVehicles().subscribe({
+      next: vehicles => {
+        this.vehicles = vehicles;
+        this.changeDetectorRef.markForCheck();
+      },
+      error: () => {
+        this.vehicles = [];
+        this.changeDetectorRef.markForCheck();
+      }
+    });
+  }
+
+  dispatchSelectedOrder(): void {
+    if (!this.selectedOrder || this.dispatching) {
+      return;
+    }
+    this.dispatching = true;
+    this.dispatchMessage = '';
+    this.deliveryOtp = '';
+    this.ordersService.demoDispatch(
+      this.selectedOrder.id,
+      this.selectedDriverId,
+      this.selectedVehicleId
+    ).subscribe({
+      next: (result: DemoDispatchResponse) => {
+        this.deliveryOtp = result.deliveryOtp;
+        this.dispatchMessage = result.message
+          || `Trip ${result.tripNumber} dispatched.`;
+        this.dispatching = false;
+        if (this.selectedOrder && this.isOrderStatus(result.orderStatus)) {
+          this.selectedOrder = {
+            ...this.selectedOrder,
+            status: result.orderStatus
+          };
+        }
+        this.loadOrders();
+        this.loadOrderStats();
+        this.changeDetectorRef.markForCheck();
+      },
+      error: (error: { error?: { message?: string } }) => {
+        this.dispatching = false;
+        const message = error?.error?.message;
+        this.dispatchMessage = typeof message === 'string' && message.trim()
+          ? message
+          : 'Unable to dispatch the driver.';
+        this.changeDetectorRef.markForCheck();
+      }
+    });
+  }
+
+  private isOrderStatus(status: string): status is Order['status'] {
+    return [
+      'PENDING',
+      'CONFIRMED',
+      'PROCESSING',
+      'READY_TO_PACK',
+      'AWAITING_DISPATCH',
+      'IN_TRANSIT',
+      'SHIPPED',
+      'DELIVERED',
+      'CANCELLED',
+      'FAILED',
+      'REFUNDED'
+    ].includes(status);
+  }
 
   closeViewOrderModal(): void {
 

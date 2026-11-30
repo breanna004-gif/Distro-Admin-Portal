@@ -55,7 +55,7 @@ export class ThemeService {
     const favicon = document.getElementById('app-favicon');
     favicon?.setAttribute(
       'href',
-      isDark ? '/mydistro-logo-dark.svg' : '/mydistro-logo-light.svg'
+      '/mydistro-mark.jpg'
     );
 
     localStorage.setItem(
