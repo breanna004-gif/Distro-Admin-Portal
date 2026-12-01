@@ -1,3 +1,12 @@
+export interface OrderLine {
+  id: string;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+  imageUrl?: string;
+}
+
 export interface Order {
 
   id: string;
@@ -16,6 +25,8 @@ export interface Order {
 
   itemCount: number;
 
+  items?: OrderLine[];
+
   orderDate: string;
 
   status:
@@ -31,11 +42,7 @@ export interface Order {
     | 'FAILED'
     | 'REFUNDED';
 
-  paymentStatus:
-    | 'PENDING'
-    | 'PAID'
-    | 'FAILED'
-    | 'REFUNDED';
+  paymentStatus: string;
 
   deliveryStatus:
     | 'PENDING'

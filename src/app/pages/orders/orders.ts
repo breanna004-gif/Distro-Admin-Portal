@@ -1,11 +1,13 @@
 import {
   ChangeDetectorRef,
   Component,
+  OnDestroy,
   OnInit,
   inject
 } from '@angular/core';
 
 import {
+  DatePipe,
   DecimalPipe,
   NgClass
 } from '@angular/common';
@@ -18,7 +20,7 @@ import {
   OrderStatsResponse
 } from '../../services/orders';
 
-import { Order } from '../../models/order.model';
+import { Order, OrderLine } from '../../models/order.model';
 import { Driver } from '../../models/driver.model';
 import { Vehicle } from '../../models/vehicle.model';
 import { DriverManagementService } from '../../services/driver-management.service';
@@ -31,6 +33,7 @@ import { ReportDownload } from '../../shared/components/report-download/report-d
   standalone: true,
   imports: [
     FormsModule,
+    DatePipe,
     DecimalPipe,
     NgClass,
     ReportDownload
@@ -38,7 +41,7 @@ import { ReportDownload } from '../../shared/components/report-download/report-d
   templateUrl: './orders.html',
   styleUrl: './orders.css'
 })
-export class Orders implements OnInit {
+export class Orders implements OnInit, OnDestroy {
   readonly reportColumns: ReportColumn[] = [
     { key: 'orderNumber', header: 'Order Number' },
     { key: 'customerName', header: 'Customer' },
@@ -70,6 +73,10 @@ export class Orders implements OnInit {
   // ==========================================
 
   orders: Order[] = [];
+
+  private readonly itemImageUrls = new Map<string, string>();
+  private readonly pendingImages = new Set<string>();
+  private destroyed = false;
 
   get reportData(): ReportRow[] {
     return this.orders.map(order => ({
@@ -177,6 +184,7 @@ export class Orders implements OnInit {
             response.totalPages ?? 1;
 
           this.loading = false;
+          this.loadItemImages(this.orders);
           this.changeDetectorRef.markForCheck();
 
         },
@@ -354,6 +362,7 @@ export class Orders implements OnInit {
           this.selectedOrder = order;
 
           this.loadingOrder = false;
+          this.loadItemImages([order]);
           this.changeDetectorRef.markForCheck();
 
         },
@@ -500,8 +509,11 @@ export class Orders implements OnInit {
   // ==========================================
 
   getStatusClass(
-    status: string
+    status?: string | null
   ): string {
+    if (!status) {
+      return 'pending';
+    }
 
     return status
       .toLowerCase()
@@ -509,18 +521,104 @@ export class Orders implements OnInit {
 
   }
 
+  formatStatus(status?: string | null): string {
+    if (!status) {
+      return 'Pending';
+    }
+    return status
+      .toLowerCase()
+      .replace(/_/g, ' ')
+      .replace(/\b\w/g, letter => letter.toUpperCase());
+  }
+
+  formatPaymentStatus(status?: string | null): string {
+    switch (status) {
+      case 'CONFIRMED':
+      case 'PAID':
+        return 'Paid';
+      case 'RECONCILED':
+        return 'Reconciled';
+      case 'REVERSED':
+      case 'REFUNDED':
+        return 'Refunded';
+      case 'FAILED':
+        return 'Failed';
+      default:
+        return 'Pending';
+    }
+  }
+
+  previewItems(order: Order): OrderLine[] {
+    return (order.items ?? []).slice(0, 3);
+  }
+
+  extraItemCount(order: Order): number {
+    return Math.max(0, (order.items?.length ?? 0) - 3);
+  }
+
+  imageSrc(url?: string): string {
+    if (!url) {
+      return '';
+    }
+    return this.itemImageUrls.get(url) ?? '';
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    for (const url of this.itemImageUrls.values()) {
+      URL.revokeObjectURL(url);
+    }
+    this.itemImageUrls.clear();
+  }
+
+  private loadItemImages(orders: Array<Order | null>): void {
+    for (const order of orders) {
+      for (const item of order?.items ?? []) {
+        this.fetchItemImage(item.imageUrl);
+      }
+    }
+  }
+
+  private fetchItemImage(url?: string): void {
+    if (!url || this.itemImageUrls.has(url) || this.pendingImages.has(url)) {
+      return;
+    }
+    this.pendingImages.add(url);
+    this.ordersService.fetchImage(url).subscribe({
+      next: blob => {
+        this.pendingImages.delete(url);
+        if (this.destroyed || blob.type.includes('json') || blob.type.startsWith('text/')) {
+          return;
+        }
+        this.itemImageUrls.set(url, URL.createObjectURL(blob));
+        this.changeDetectorRef.markForCheck();
+      },
+      error: () => {
+        this.pendingImages.delete(url);
+      }
+    });
+  }
+
   // ==========================================
   // PAYMENT STATUS CLASS
   // ==========================================
 
   getPaymentStatusClass(
-    status: string
+    status?: string | null
   ): string {
-
-    return status
-      .toLowerCase()
-      .replace(/_/g, '-');
-
+    switch (status) {
+      case 'CONFIRMED':
+      case 'PAID':
+      case 'RECONCILED':
+        return 'paid';
+      case 'FAILED':
+        return 'failed';
+      case 'REVERSED':
+      case 'REFUNDED':
+        return 'refunded';
+      default:
+        return 'pending';
+    }
   }
 
 }
