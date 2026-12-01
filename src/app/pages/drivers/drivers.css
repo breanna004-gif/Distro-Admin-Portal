@@ -312,6 +312,18 @@ tbody tr:hover td {
   min-width: 240px;
 }
 
+.driver-photo {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin-bottom: 8px;
+}
+
+.photo-upload input {
+  display: none;
+}
+
 .driver-avatar {
   display: grid;
   flex: 0 0 38px;

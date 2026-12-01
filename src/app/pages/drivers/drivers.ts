@@ -9,6 +9,7 @@ import {
   DriverOnboardingStatus
 } from '../../models/driver.model';
 import { DriverManagementService } from '../../services/driver-management.service';
+import { MediaService } from '../../services/media.service';
 
 @Component({
   selector: 'app-drivers',
@@ -19,6 +20,7 @@ import { DriverManagementService } from '../../services/driver-management.servic
 })
 export class Drivers {
   private readonly driverService = inject(DriverManagementService);
+  private readonly media = inject(MediaService);
 
   drivers: Driver[] = [];
   searchTerm = '';
@@ -31,6 +33,9 @@ export class Drivers {
 
   errorMessage = '';
   successMessage = '';
+  photoPreview = '';
+  photoError = '';
+  photoUploading = false;
 
   form = this.emptyForm();
 
@@ -199,6 +204,7 @@ export class Drivers {
         if (this.selectedDriver?.id === driver.id) {
           this.selectedDriver = details;
           this.loadingDriverDetails = false;
+          this.loadPhoto(details.avatarUrl);
         }
       },
       error: error => {
@@ -214,8 +220,45 @@ export class Drivers {
     });
   }
 
+  onDriverPhoto(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    const driver = this.selectedDriver;
+    input.value = '';
+    if (!file || !driver) return;
+    const invalid = this.media.validateImageFile(file);
+    if (invalid) {
+      this.photoError = invalid;
+      return;
+    }
+    this.photoUploading = true;
+    this.photoError = '';
+    this.driverService.uploadAvatar(driver.id, file).subscribe({
+      next: avatarUrl => {
+        this.photoUploading = false;
+        if (this.selectedDriver?.id === driver.id) {
+          this.selectedDriver = { ...driver, avatarUrl: avatarUrl ?? driver.avatarUrl };
+          this.loadPhoto(avatarUrl);
+          this.successMessage = 'Driver photo saved.';
+        }
+      },
+      error: error => {
+        this.photoUploading = false;
+        this.photoError = this.getApiErrorMessage(error, 'The photo could not be saved.');
+      }
+    });
+  }
+
+  private loadPhoto(path?: string | null): void {
+    this.media.resolveImageUrl(path).subscribe(url => {
+      this.photoPreview = url;
+    });
+  }
+
   closeDriverDetails(): void {
     this.selectedDriver = null;
+    this.photoPreview = '';
+    this.photoError = '';
     this.loadingDriverDetails = false;
     this.driverDetailsError = '';
   }
