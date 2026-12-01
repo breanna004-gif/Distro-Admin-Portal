@@ -363,6 +363,17 @@
       </p>
 
       <section class="detail-section">
+        <h3>Profile photo</h3>
+        <img *ngIf="photoPreview" [src]="photoPreview" alt="" class="driver-photo" />
+        <p class="muted-copy">Customers see this photo on their order. The driver cannot replace it.</p>
+        <label class="secondary-button photo-upload">
+          {{ photoUploading ? 'Saving…' : 'Upload photo' }}
+          <input type="file" accept="image/png,image/jpeg,image/webp" (change)="onDriverPhoto($event)" [disabled]="photoUploading" />
+        </label>
+        <p *ngIf="photoError" class="detail-load-message" role="alert">{{ photoError }}</p>
+      </section>
+
+      <section class="detail-section">
         <h3>Contact information</h3>
         <div class="detail-row"><span>Email</span><strong>{{ driver.email || '—' }}</strong></div>
         <div class="detail-row"><span>Phone</span><strong>{{ driver.phone || '—' }}</strong></div>
