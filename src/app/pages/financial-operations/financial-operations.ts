@@ -18,7 +18,9 @@ import {
   WebhookEvent
 } from '../../models/financial.model';
 import {
+  CustomerOrderReconciliationSummary,
   FinancialOperationsService,
+  OrganizationBalance,
   PageQuery,
   SpringPage
 } from '../../services/financial-operations';
@@ -29,7 +31,8 @@ export type FinancialTab =
   | 'disputes'
   | 'reconciliation'
   | 'beneficiaries'
-  | 'webhooks';
+  | 'webhooks'
+  | 'customerOrders';
 
 @Component({
   selector: 'app-financial-operations',
@@ -100,6 +103,8 @@ export class FinancialOperations implements OnInit {
   // Tab 6: Webhooks
   webhookEvents: WebhookEvent[] = [];
 
+  customerOrderSummary: CustomerOrderReconciliationSummary | null = null;
+
   ngOnInit(): void {
     this.switchTab('settlements');
   }
@@ -136,7 +141,14 @@ export class FinancialOperations implements OnInit {
       case 'webhooks':
         this.loadWebhooks();
         break;
+      case 'customerOrders':
+        this.loadCustomerOrders();
+        break;
     }
+  }
+
+  balanceRows(balances: Record<string, number> | null | undefined): OrganizationBalance[] {
+    return Object.entries(balances ?? {}).map(([organizationId, amount]) => ({ organizationId, amount }));
   }
 
   private currentQuery(): PageQuery {
@@ -532,6 +544,57 @@ export class FinancialOperations implements OnInit {
       },
       error: err => {
         this.error = err?.error?.message || 'Failed to retry webhook.';
+        this.actionLoading = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  loadCustomerOrders(): void {
+    this.loading = true;
+    this.customerOrderSummary = null;
+    this.service.getCustomerOrderReconciliation().subscribe({
+      next: summary => {
+        this.customerOrderSummary = summary;
+        this.totalPages = 1;
+        this.totalElements = 0;
+        this.loading = false;
+        this.cdr.markForCheck();
+      },
+      error: err => {
+        this.error = err?.error?.message || 'Failed to load customer order balances.';
+        this.loading = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  releaseCustomerOrder(orderId: string): void {
+    this.actionLoading = true;
+    this.service.releaseCustomerOrderHold(orderId).subscribe({
+      next: () => {
+        this.feedback = 'Hold released. The distributor share is pending again.';
+        this.actionLoading = false;
+        this.loadCustomerOrders();
+      },
+      error: err => {
+        this.error = err?.error?.message || 'Failed to release the hold.';
+        this.actionLoading = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  refundCustomerOrder(orderId: string): void {
+    this.actionLoading = true;
+    this.service.refundCustomerOrderHold(orderId).subscribe({
+      next: () => {
+        this.feedback = 'Hold marked refunded. The distributor was not credited.';
+        this.actionLoading = false;
+        this.loadCustomerOrders();
+      },
+      error: err => {
+        this.error = err?.error?.message || 'Failed to refund the hold.';
         this.actionLoading = false;
         this.cdr.markForCheck();
       }

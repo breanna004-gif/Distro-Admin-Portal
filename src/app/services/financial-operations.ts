@@ -30,6 +30,22 @@ export interface PageQuery {
   search?: string;
 }
 
+export interface OrganizationBalance {
+  organizationId: string;
+  amount: number;
+}
+
+export interface CustomerOrderReconciliationSummary {
+  enabled: boolean;
+  feeRatePercent: number;
+  platformFeesOnPendingOrders: number;
+  pendingByOrganization: Record<string, number>;
+  clearedByOrganization: Record<string, number>;
+  clearedPlatformDelivery: number;
+  failedOrderIds: string[];
+  heldOrderIds: string[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class FinancialOperationsService {
   private readonly http = inject(HttpClient);
@@ -139,5 +155,17 @@ export class FinancialOperationsService {
 
   recordExternalPayout<T = Record<string, unknown>>(request: unknown): Observable<T> {
     return this.http.post<T>('/api/v1/admin/organization-payouts', request);
+  }
+
+  getCustomerOrderReconciliation(): Observable<CustomerOrderReconciliationSummary> {
+    return this.http.get<CustomerOrderReconciliationSummary>('/api/v1/admin/customer-order-reconciliation');
+  }
+
+  releaseCustomerOrderHold(orderId: string): Observable<void> {
+    return this.http.post<void>(`/api/v1/admin/customer-order-reconciliation/${encodeURIComponent(orderId)}/release`, {});
+  }
+
+  refundCustomerOrderHold(orderId: string): Observable<void> {
+    return this.http.post<void>(`/api/v1/admin/customer-order-reconciliation/${encodeURIComponent(orderId)}/refund`, {});
   }
 }
