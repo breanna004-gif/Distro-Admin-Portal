@@ -195,12 +195,14 @@ export const routes: Routes = [
 
       {
         path: 'audit-logs',
-        component: AuditLogs
+        component: AuditLogs,
+        canActivate: [organizationManagementGuard]
       },
 
       {
         path: 'settings',
-        component: Settings
+        component: Settings,
+        canActivate: [organizationManagementGuard]
       }
 
           ]

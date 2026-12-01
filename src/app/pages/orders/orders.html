@@ -885,6 +885,23 @@
               </select>
             </label>
 
+            @if (selectedDispatchVehicle; as vehicle) {
+              <div class="dispatch-vehicle-preview">
+                <app-media-thumb
+                  [src]="vehicle.imageUrl || vehicle.imageUrls?.[0]"
+                  [alt]="vehicle.registrationNumber"
+                  variant="vehicle"
+                  size="md"
+                />
+                <div class="dispatch-vehicle-info">
+                  <strong>{{ vehicle.registrationNumber }}</strong>
+                  <span>
+                    {{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.maxWeightKg | number }} kg / {{ vehicle.cargoVolumeM3 }} m³
+                  </span>
+                </div>
+              </div>
+            }
+
             <button
               type="button"
               class="dispatch-button"

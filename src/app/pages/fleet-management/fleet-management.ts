@@ -13,11 +13,14 @@ import {
   VehicleType
 } from '../../models/vehicle.model';
 import { FleetManagementService } from '../../services/fleet-management.service';
+import { MediaService } from '../../services/media.service';
+import { MediaThumb } from '../../shared/components/media-thumb/media-thumb';
+import { ImagePicker } from '../../shared/components/image-picker/image-picker';
 
 @Component({
   selector: 'app-fleet-management',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, MediaThumb, ImagePicker],
   templateUrl: './fleet-management.html',
   styleUrl: './fleet-management.css'
 })
@@ -25,6 +28,7 @@ export class FleetManagement {
   private readonly fleetService = inject(FleetManagementService);
   private readonly driverService = inject(DriverManagementService);
   private readonly organizationService = inject(OrganizationService);
+  private readonly mediaService = inject(MediaService);
 
   vehicles: Vehicle[] = [];
   drivers: Driver[] = [];
@@ -40,6 +44,9 @@ export class FleetManagement {
 
   form = this.emptyForm();
   volumeDraft = 0;
+  selectedImageFile: File | null = null;
+  detailImageFile: File | null = null;
+  uploadingVehicleImage = false;
 
   constructor() {
     this.refreshVehicles();
@@ -152,12 +159,14 @@ export class FleetManagement {
     this.errorMessage = '';
     this.successMessage = '';
     this.selectedVehicle = null;
+    this.selectedImageFile = null;
     this.form = this.emptyForm();
     this.showForm = true;
   }
 
   closeForm(): void {
     this.showForm = false;
+    this.selectedImageFile = null;
   }
 
   onOrganizationChange(): void {
@@ -204,6 +213,8 @@ export class FleetManagement {
       item => item.id === this.form.assignedDriverId
     );
 
+    const imageFile = this.selectedImageFile;
+
     this.fleetService.registerVehicle({
         registrationNumber: this.form.registrationNumber,
         make: this.form.make.trim(),
@@ -225,11 +236,22 @@ export class FleetManagement {
         notes: this.form.notes.trim()
       })
       .subscribe({
-        next: () => {
-          this.refreshVehicles();
-          this.showForm = false;
-          this.form = this.emptyForm();
-          this.successMessage = 'Vehicle added successfully.';
+        next: created => {
+          if (!imageFile) {
+            this.finishRegistration('Vehicle added successfully.');
+            return;
+          }
+
+          this.fleetService.uploadVehicleImage(created.id, imageFile).subscribe({
+            next: () => {
+              this.finishRegistration('Vehicle and photo added successfully.');
+            },
+            error: () => {
+              this.finishRegistration(
+                'Vehicle added, but the photo could not be uploaded yet. You can upload it from vehicle details once the backend upload endpoint is connected.'
+              );
+            }
+          });
         },
         error: error => {
           this.errorMessage = this.getApiErrorMessage(
@@ -240,11 +262,61 @@ export class FleetManagement {
       });
   }
 
+  private finishRegistration(message: string): void {
+    this.refreshVehicles();
+    this.showForm = false;
+    this.selectedImageFile = null;
+    this.form = this.emptyForm();
+    this.successMessage = message;
+  }
+
   viewVehicle(vehicle: Vehicle): void {
     this.selectedVehicle = vehicle;
     this.volumeDraft = vehicle.cargoVolumeM3;
+    this.detailImageFile = null;
     this.errorMessage = '';
     this.successMessage = '';
+  }
+
+  uploadSelectedVehiclePhoto(): void {
+    const vehicle = this.selectedVehicle;
+    const file = this.detailImageFile;
+    if (!vehicle || !file || this.uploadingVehicleImage) {
+      return;
+    }
+
+    this.uploadingVehicleImage = true;
+    this.errorMessage = '';
+    this.successMessage = '';
+
+    this.fleetService.uploadVehicleImage(vehicle.id, file).subscribe({
+      next: uploadedUrl => {
+        this.mediaService.invalidate(vehicle.imageUrl);
+        const nextUrl = uploadedUrl ?? vehicle.imageUrl ?? null;
+        const nextGallery = nextUrl
+          ? [nextUrl, ...(vehicle.imageUrls ?? []).filter(url => url !== nextUrl)]
+          : vehicle.imageUrls;
+        const updated: Vehicle = {
+          ...vehicle,
+          imageUrl: nextUrl,
+          imageUrls: nextGallery
+        };
+        this.vehicles = this.vehicles.map(item =>
+          item.id === updated.id ? updated : item
+        );
+        this.selectedVehicle = updated;
+        this.detailImageFile = null;
+        this.uploadingVehicleImage = false;
+        this.successMessage = `${vehicle.registrationNumber} photo saved.`;
+      },
+      error: error => {
+        this.uploadingVehicleImage = false;
+        this.errorMessage = this.getApiErrorMessage(
+          error,
+          'Unable to upload vehicle photo.'
+        );
+      }
+    });
   }
 
   saveCargoVolume(): void {
@@ -284,6 +356,7 @@ export class FleetManagement {
 
   closeDetails(): void {
     this.selectedVehicle = null;
+    this.detailImageFile = null;
   }
 
   changeStatus(vehicle: Vehicle, status: VehicleStatus): void {

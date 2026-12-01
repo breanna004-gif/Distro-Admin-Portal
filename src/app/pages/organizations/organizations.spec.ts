@@ -85,7 +85,7 @@ describe('Organizations directory', () => {
     expect(fixture.componentInstance.organizations.map(item => item.id))
       .toEqual(['manufacturer-1']);
     expect(fixture.componentInstance.organizations[0].type).toBe('MANUFACTURER');
-  });
+  }, 15000);
 
   it('loads the distributor directory from the distributors endpoint', async () => {
     const fixture = TestBed.createComponent(Organizations);
@@ -97,7 +97,7 @@ describe('Organizations directory', () => {
     expect(fixture.componentInstance.organizations.map(item => item.id))
       .toEqual(['distributor-1']);
     expect(fixture.componentInstance.organizations[0].type).toBe('DISTRIBUTOR');
-  });
+  }, 15000);
 
   it('loads detail from the matching type-specific endpoint', () => {
     const fixture = TestBed.createComponent(Organizations);

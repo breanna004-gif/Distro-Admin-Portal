@@ -199,6 +199,12 @@
       <p class="category-status error">{{ categoriesError }}</p>
     }
 
+    @if (imageNotice) {
+      <div class="modal-error" role="status">
+        {{ imageNotice }}
+      </div>
+    }
+
 
     <!-- ====================================== -->
     <!-- TABLE -->
@@ -270,9 +276,12 @@
 
                   <div class="product-cell">
 
-                    <div class="product-avatar">
-                      {{ product.name.charAt(0) }}
-                    </div>
+                    <app-media-thumb
+                      [src]="product.imageUrl"
+                      [alt]="product.name"
+                      [fallbackText]="product.name.charAt(0)"
+                      size="sm"
+                    />
 
                     <div class="product-details">
 
@@ -583,7 +592,7 @@
             id="productOrganization"
             name="productOrganization"
             [(ngModel)]="newProduct.organizationId"
-            [disabled]="savingProduct || loadingOrganizations"
+            [disabled]="savingProduct || loadingOrganizations || (!isPlatformAdmin && !!currentUserOrganizationId)"
           >
 
             <option value="">
@@ -673,6 +682,19 @@
             [disabled]="savingProduct"
           ></textarea>
 
+        </div>
+
+
+        <!-- Product Image -->
+        <div class="form-group">
+          <app-image-picker
+            label="Product Image"
+            hint="PNG, JPG, WEBP, or GIF up to 5 MB (optional)"
+            [selectedFile]="selectedImageFile"
+            [fallbackText]="newProduct.name || 'P'"
+            [disabled]="savingProduct"
+            (fileChange)="selectedImageFile = $event"
+          />
         </div>
 
 
@@ -805,9 +827,12 @@
           <!-- Product Summary -->
           <div class="product-profile-summary">
 
-            <div class="large-product-avatar">
-              {{ selectedProduct.name.charAt(0) }}
-            </div>
+            <app-media-thumb
+              [src]="selectedProduct.imageUrl"
+              [alt]="selectedProduct.name"
+              [fallbackText]="selectedProduct.name.charAt(0)"
+              size="lg"
+            />
 
             <div class="product-summary-info">
 
@@ -988,6 +1013,46 @@
 
             }
 
+          </div>
+
+          <!-- Product Photo Upload -->
+          <div class="details-section product-image-section">
+            <h4>Product Image</h4>
+
+            <app-image-picker
+              [compact]="true"
+              label=""
+              [existingUrl]="selectedProduct.imageUrl"
+              [selectedFile]="viewImageFile"
+              [fallbackText]="selectedProduct.name.charAt(0)"
+              [uploading]="uploadingProductImage"
+              (fileChange)="viewImageFile = $event; imageUploadError = ''; imageUploadSuccess = ''"
+            />
+
+            @if (imageUploadError) {
+              <div class="approval-action-message error">
+                {{ imageUploadError }}
+              </div>
+            }
+
+            @if (imageUploadSuccess) {
+              <div class="approval-action-message success">
+                {{ imageUploadSuccess }}
+              </div>
+            }
+
+            @if (viewImageFile) {
+              <div class="image-upload-actions">
+                <button
+                  type="button"
+                  class="save-button"
+                  [disabled]="uploadingProductImage"
+                  (click)="uploadSelectedProductImage()"
+                >
+                  {{ uploadingProductImage ? 'Uploading...' : 'Save Image' }}
+                </button>
+              </div>
+            }
           </div>
 
         </div>

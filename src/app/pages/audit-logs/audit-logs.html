@@ -12,16 +12,17 @@
         <h1>Audit Logs</h1>
 
         <p>
-          Track administrative activity and changes across the platform.
+          Track administrative activity, user actions, and security changes across the platform.
         </p>
       </div>
 
-      <div class="header-summary">
-        <span class="summary-dot"></span>
-
-        <span>
-          Activity monitoring
-        </span>
+      <div class="header-actions">
+        <app-report-download
+          title="Audit Log Report"
+          filename="audit-logs"
+          [columns]="reportColumns"
+          [data]="reportData"
+        ></app-report-download>
       </div>
 
     </div>
@@ -187,8 +188,9 @@
 
   <section class="filter-card">
 
-    <div class="search-section">
+    <div class="filters-row">
 
+      <!-- Keyword / Entity ID Search -->
       <div class="search-box">
 
         <span class="search-icon">
@@ -199,7 +201,7 @@
           type="text"
           [(ngModel)]="searchTerm"
           (keyup.enter)="searchAuditLogs()"
-          placeholder="Search by user, action, resource, ID or description..."
+          placeholder="Search by keyword, user, resource ID, or IP..."
         />
 
         @if (searchTerm) {
@@ -216,16 +218,76 @@
 
       </div>
 
-      <button
-        type="button"
-        class="search-button"
-        (click)="searchAuditLogs()"
-      >
-        Search
-      </button>
+      <!-- Resource Filter -->
+      <div class="filter-group">
+        <label for="resourceFilter" class="filter-label">Resource</label>
+        <select
+          id="resourceFilter"
+          [(ngModel)]="selectedEntityType"
+          (change)="searchAuditLogs()"
+          class="filter-select"
+        >
+          <option value="">All Resources</option>
+          @for (type of entityTypes; track type) {
+            <option [value]="type">{{ getResourceLabel(type) }}</option>
+          }
+        </select>
+      </div>
+
+      <!-- Action Filter -->
+      <div class="filter-group">
+        <label for="actionFilter" class="filter-label">Action</label>
+        <select
+          id="actionFilter"
+          [(ngModel)]="selectedAction"
+          (change)="searchAuditLogs()"
+          class="filter-select"
+        >
+          <option value="">All Actions</option>
+          @for (action of actions; track action) {
+            <option [value]="action">{{ getActionLabel(action) }}</option>
+          }
+        </select>
+      </div>
+
+      <!-- Status Filter -->
+      <div class="filter-group">
+        <label for="statusFilter" class="filter-label">Status</label>
+        <select
+          id="statusFilter"
+          [(ngModel)]="selectedStatus"
+          (change)="searchAuditLogs()"
+          class="filter-select"
+        >
+          <option value="">All Statuses</option>
+          @for (status of statuses; track status) {
+            <option [value]="status">{{ status }}</option>
+          }
+        </select>
+      </div>
+
+      <!-- Actions -->
+      <div class="filter-actions">
+        <button
+          type="button"
+          class="search-button"
+          (click)="searchAuditLogs()"
+        >
+          Apply Filters
+        </button>
+
+        @if (hasActiveFilters) {
+          <button
+            type="button"
+            class="reset-button"
+            (click)="resetFilters()"
+          >
+            Reset
+          </button>
+        }
+      </div>
 
     </div>
-
 
   </section>
 
@@ -350,8 +412,18 @@
                   </strong>
 
                   <p>
-                    No audit events match your search.
+                    No audit events match your active filters.
                   </p>
+
+                  @if (hasActiveFilters) {
+                    <button
+                      type="button"
+                      class="clear-filters-btn"
+                      (click)="resetFilters()"
+                    >
+                      Clear All Filters
+                    </button>
+                  }
 
                 </div>
 
@@ -419,7 +491,7 @@
                       </strong>
 
                       <span>
-                        {{ log.userEmail || 'System process' }}
+                        {{ log.userEmail || (log.userId ? log.userId : 'System process') }}
                       </span>
 
                     </div>
@@ -564,7 +636,7 @@
         </button>
 
         <span class="page-number">
-          Page {{ currentPage + 1 }}
+          Page {{ currentPage + 1 }} of {{ totalPages }}
         </span>
 
         <button
@@ -710,6 +782,40 @@
               </p>
 
             </div>
+
+
+            <!-- State Changes / Diff Table (if changes exist) -->
+            @if (selectedAuditLog.changes && selectedAuditLog.changes.length > 0) {
+              <div class="detail-section changes-section">
+                <h3>State Changes</h3>
+                <div class="diff-table-wrapper">
+                  <table class="diff-table">
+                    <thead>
+                      <tr>
+                        <th>Field</th>
+                        <th>Before</th>
+                        <th>After</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (change of selectedAuditLog.changes; track change.field) {
+                        <tr>
+                          <td class="diff-field">
+                            <code>{{ change.field }}</code>
+                          </td>
+                          <td class="diff-before">
+                            <span>{{ change.before !== undefined ? (change.before | json) : '—' }}</span>
+                          </td>
+                          <td class="diff-after">
+                            <span>{{ change.after !== undefined ? (change.after | json) : '—' }}</span>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            }
 
 
             <!-- Details grid -->
@@ -859,6 +965,15 @@
               </div>
 
             </div>
+
+
+            <!-- Raw Event Metadata (JSON) -->
+            @if (selectedAuditLog.rawJson) {
+              <div class="detail-section raw-json-section">
+                <h3>Event Metadata (JSON)</h3>
+                <pre class="json-code-block"><code>{{ selectedAuditLog.rawJson }}</code></pre>
+              </div>
+            }
 
           </div>
 

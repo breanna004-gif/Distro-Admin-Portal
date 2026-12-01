@@ -1135,3 +1135,30 @@ tbody tr:last-child td {
   text-align: center;
   color: var(--text-secondary, #5c6570);
 }
+
+.dispatch-vehicle-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border, #e6e8ee);
+  border-radius: 10px;
+  background: var(--card-background, #fff);
+}
+
+.dispatch-vehicle-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dispatch-vehicle-info strong {
+  color: var(--text-primary, #172033);
+  font-size: 12px;
+}
+
+.dispatch-vehicle-info span {
+  color: var(--text-secondary, #5c6570);
+  font-size: 11px;
+}

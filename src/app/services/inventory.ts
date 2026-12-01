@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
+import { MediaService } from './media.service';
 
 export interface InventoryItem {
   id: string;
@@ -22,6 +23,8 @@ export interface InventoryItem {
   reorderLevel?: number;
 
   unitPrice?: number;
+
+  imageUrl?: string | null;
 
   status:
     | 'IN_STOCK'
@@ -49,6 +52,11 @@ interface BackendStockRecord extends Record<string, unknown> {
   reorderLevel?: number;
   reorderThreshold?: number;
   unitPrice?: number;
+  imageUrl?: string | null;
+  productImageUrl?: string | null;
+  image?: string | null;
+  thumbnailUrl?: string | null;
+  photoUrl?: string | null;
   lowStock?: boolean;
   active?: boolean;
   createdAt?: string;
@@ -63,6 +71,7 @@ interface BackendStockRecord extends Record<string, unknown> {
 export class InventoryService {
 
   private http = inject(HttpClient);
+  private mediaService = inject(MediaService);
 
   private readonly apiUrl =
     '/api/admin/stock';
@@ -230,6 +239,16 @@ export class InventoryService {
     );
   }
 
+  uploadInventoryImage(
+    inventoryId: string,
+    file: File
+  ): Observable<string | null> {
+    return this.mediaService.uploadImage(
+      `${this.apiUrl}/${inventoryId}/image`,
+      file
+    );
+  }
+
   private mapStockItem(record: BackendStockRecord): InventoryItem {
     const quantity = Number(record.quantityOnHand ?? record.quantity ?? 0);
     const reserved = Number(record.reservedQuantity ?? 0);
@@ -266,6 +285,13 @@ export class InventoryService {
       availableQuantity: Number.isFinite(available) ? available : 0,
       reorderLevel: Number.isFinite(reorderLevel) ? reorderLevel : 0,
       unitPrice: record.unitPrice == null ? undefined : Number(record.unitPrice),
+      imageUrl: this.firstImageUrl(
+        record.imageUrl,
+        record.productImageUrl,
+        record.image,
+        record.thumbnailUrl,
+        record.photoUrl
+      ),
       status: this.resolveStatus(record, available, reorderLevel),
       lastUpdated: record.lastUpdated
         ? String(record.lastUpdated)
@@ -274,6 +300,17 @@ export class InventoryService {
           : undefined,
       createdAt: record.createdAt ? String(record.createdAt) : undefined
     };
+  }
+
+  private firstImageUrl(
+    ...candidates: unknown[]
+  ): string | null {
+    for (const candidate of candidates) {
+      if (typeof candidate === 'string' && candidate.trim()) {
+        return candidate.trim();
+      }
+    }
+    return null;
   }
 
   private resolveStatus(

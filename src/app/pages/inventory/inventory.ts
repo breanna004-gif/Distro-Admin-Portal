@@ -11,13 +11,17 @@ import {
   InventoryService,
   InventoryItem
 } from '../../services/inventory';
+import { AuthService } from '../../services/auth';
+import { MediaService } from '../../services/media.service';
 import { ReportColumn, ReportRow } from '../../models/report.model';
 import { ReportDownload } from '../../shared/components/report-download/report-download';
+import { MediaThumb } from '../../shared/components/media-thumb/media-thumb';
+import { ImagePicker } from '../../shared/components/image-picker/image-picker';
 
 @Component({
   selector: 'app-inventory',
   standalone: true,
-  imports: [FormsModule, DecimalPipe, ReportDownload],
+  imports: [FormsModule, DecimalPipe, ReportDownload, MediaThumb, ImagePicker],
   templateUrl: './inventory.html',
   styleUrl: './inventory.css'
 })
@@ -38,6 +42,16 @@ export class Inventory implements OnInit {
 
   private inventoryService = inject(InventoryService);
   private changeDetectorRef = inject(ChangeDetectorRef);
+  private authService = inject(AuthService);
+  private mediaService = inject(MediaService);
+
+  get isPlatformAdmin(): boolean {
+    return this.authService.isPlatformAdmin();
+  }
+
+  get currentUserOrganizationName(): string | null {
+    return this.authService.getCurrentUser()?.organizationName ?? null;
+  }
 
   inventory: InventoryItem[] = [];
   filteredInventory: InventoryItem[] = [];
@@ -61,6 +75,7 @@ export class Inventory implements OnInit {
 
   loading = false;
   errorMessage = '';
+  imageNotice = '';
 
   searchTerm = '';
 
@@ -72,6 +87,7 @@ export class Inventory implements OnInit {
   showAddInventoryModal = false;
   savingInventory = false;
   addInventoryError = '';
+  selectedImageFile: File | null = null;
 
   showViewInventoryModal = false;
   selectedInventory: InventoryItem | null = null;
@@ -82,6 +98,10 @@ export class Inventory implements OnInit {
   updatingStock = false;
   stockActionError = '';
   stockActionSuccess = '';
+  viewImageFile: File | null = null;
+  uploadingInventoryImage = false;
+  imageUploadError = '';
+  imageUploadSuccess = '';
 
   newInventory = {
     productName: '',
@@ -210,11 +230,15 @@ export class Inventory implements OnInit {
 
   openAddInventoryModal(): void {
     this.addInventoryError = '';
+    this.imageNotice = '';
+    this.selectedImageFile = null;
 
     this.newInventory = {
       productName: '',
       sku: '',
-      organizationName: '',
+      organizationName: (!this.isPlatformAdmin && this.currentUserOrganizationName)
+        ? this.currentUserOrganizationName
+        : '',
       warehouseName: '',
       quantity: 0,
       reservedQuantity: 0,
@@ -232,6 +256,7 @@ export class Inventory implements OnInit {
 
     this.showAddInventoryModal = false;
     this.addInventoryError = '';
+    this.selectedImageFile = null;
   }
 
   saveInventory(): void {
@@ -273,6 +298,7 @@ export class Inventory implements OnInit {
     }
 
     this.savingInventory = true;
+    const imageFile = this.selectedImageFile;
 
     const payload: Partial<InventoryItem> = {
       productName,
@@ -303,11 +329,24 @@ export class Inventory implements OnInit {
     this.inventoryService
       .createInventory(payload)
       .subscribe({
-        next: () => {
-          this.savingInventory = false;
-          this.showAddInventoryModal = false;
-          this.loadInventory();
-          this.changeDetectorRef.markForCheck();
+        next: created => {
+          if (!imageFile) {
+            this.finishInventorySave();
+            return;
+          }
+
+          this.inventoryService
+            .uploadInventoryImage(created.id, imageFile)
+            .subscribe({
+              next: () => {
+                this.finishInventorySave();
+              },
+              error: () => {
+                this.finishInventorySave(
+                  'Inventory record created, but the image could not be uploaded yet. You can add it from inventory details once the backend upload endpoint is connected.'
+                );
+              }
+            });
         },
 
         error: (error: any) => {
@@ -326,12 +365,24 @@ export class Inventory implements OnInit {
       });
   }
 
+  private finishInventorySave(notice = ''): void {
+    this.savingInventory = false;
+    this.selectedImageFile = null;
+    this.showAddInventoryModal = false;
+    this.imageNotice = notice;
+    this.loadInventory();
+    this.changeDetectorRef.markForCheck();
+  }
+
   // ================================================================
   // VIEW INVENTORY
   // ================================================================
 
   viewInventory(inventoryId: string): void {
     this.viewInventoryError = '';
+    this.imageUploadError = '';
+    this.imageUploadSuccess = '';
+    this.viewImageFile = null;
     this.selectedInventory = null;
     this.loadingInventory = true;
     this.showViewInventoryModal = true;
@@ -363,7 +414,7 @@ export class Inventory implements OnInit {
 
   closeViewInventoryModal(): void {
 
-    if (this.loadingInventory || this.updatingStock) {
+    if (this.loadingInventory || this.updatingStock || this.uploadingInventoryImage) {
       return;
     }
 
@@ -374,6 +425,53 @@ export class Inventory implements OnInit {
     this.stockActionQuantity = 0;
     this.stockActionError = '';
     this.stockActionSuccess = '';
+    this.viewImageFile = null;
+    this.imageUploadError = '';
+    this.imageUploadSuccess = '';
+  }
+
+  uploadSelectedInventoryImage(): void {
+    const item = this.selectedInventory;
+    const file = this.viewImageFile;
+
+    if (!item || !file || this.uploadingInventoryImage) {
+      return;
+    }
+
+    this.uploadingInventoryImage = true;
+    this.imageUploadError = '';
+    this.imageUploadSuccess = '';
+
+    this.inventoryService
+      .uploadInventoryImage(item.id, file)
+      .subscribe({
+        next: uploadedUrl => {
+          this.mediaService.invalidate(item.imageUrl);
+          const nextImageUrl = uploadedUrl ?? item.imageUrl ?? null;
+          const updated: InventoryItem = {
+            ...item,
+            imageUrl: nextImageUrl
+          };
+          this.selectedInventory = updated;
+          this.inventory = this.inventory.map(record =>
+            record.id === updated.id ? updated : record
+          );
+          this.filteredInventory = this.filteredInventory.map(record =>
+            record.id === updated.id ? updated : record
+          );
+          this.viewImageFile = null;
+          this.uploadingInventoryImage = false;
+          this.imageUploadSuccess = 'Inventory image saved successfully.';
+          this.changeDetectorRef.markForCheck();
+        },
+        error: error => {
+          this.uploadingInventoryImage = false;
+          this.imageUploadError =
+            error?.error?.message ||
+            'Unable to upload inventory image. Please try again.';
+          this.changeDetectorRef.markForCheck();
+        }
+      });
   }
 
   openStockAction(action: 'RESTOCK' | 'ADJUST'): void {

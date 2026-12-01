@@ -27,6 +27,7 @@ import { DriverManagementService } from '../../services/driver-management.servic
 import { FleetManagementService } from '../../services/fleet-management.service';
 import { ReportColumn, ReportRow } from '../../models/report.model';
 import { ReportDownload } from '../../shared/components/report-download/report-download';
+import { MediaThumb } from '../../shared/components/media-thumb/media-thumb';
 
 @Component({
   selector: 'app-orders',
@@ -36,7 +37,8 @@ import { ReportDownload } from '../../shared/components/report-download/report-d
     DatePipe,
     DecimalPipe,
     NgClass,
-    ReportDownload
+    ReportDownload,
+    MediaThumb
   ],
   templateUrl: './orders.html',
   styleUrl: './orders.css'
@@ -399,6 +401,12 @@ export class Orders implements OnInit, OnDestroy {
     return this.vehicles.filter(vehicle =>
       vehicle.status === 'AVAILABLE' || vehicle.status === 'ASSIGNED'
     );
+  }
+
+  get selectedDispatchVehicle(): Vehicle | null {
+    return this.availableVehicles.find(
+      vehicle => vehicle.id === this.selectedVehicleId
+    ) ?? null;
   }
 
   get canDispatchOrder(): boolean {

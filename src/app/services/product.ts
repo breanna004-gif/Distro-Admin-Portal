@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
+import { MediaService } from './media.service';
 
 export type ProductApprovalStatus =
   | 'PENDING'
@@ -32,6 +33,7 @@ export interface Product {
 
   description?: string;
   unitPrice?: number;
+  imageUrl?: string | null;
 
   stockQuantity?: number;
   quantityOnHand?: number;
@@ -57,6 +59,7 @@ export interface CreateProductRequest {
   reorderThreshold?: number;
   active: boolean;
   approvalStatus: ProductApprovalStatus;
+  imageUrl?: string | null;
 }
 
 interface BackendStockItem {
@@ -70,6 +73,10 @@ interface BackendStockItem {
 
   description?: string;
   unitPrice?: number;
+  imageUrl?: string | null;
+  image?: string | null;
+  thumbnailUrl?: string | null;
+  photoUrl?: string | null;
 
   quantityOnHand?: number;
   reorderThreshold?: number;
@@ -109,6 +116,7 @@ export interface ProductPage {
 export class ProductService {
 
   private http = inject(HttpClient);
+  private mediaService = inject(MediaService);
 
   private readonly apiUrl =
     '/api/v1/products';
@@ -316,6 +324,27 @@ export class ProductService {
       );
   }
 
+  uploadProductImage(
+    productId: string,
+    file: File
+  ): Observable<string | null> {
+    return this.mediaService.uploadImage(
+      `${this.apiUrl}/${productId}/image`,
+      file
+    );
+  }
+
+  private firstImageUrl(
+    ...candidates: Array<string | null | undefined>
+  ): string | null {
+    for (const candidate of candidates) {
+      if (typeof candidate === 'string' && candidate.trim()) {
+        return candidate.trim();
+      }
+    }
+    return null;
+  }
+
   private toProduct(
     item: BackendStockItem
   ): Product {
@@ -360,6 +389,14 @@ export class ProductService {
 
       unitPrice:
         item.unitPrice,
+
+      imageUrl:
+        this.firstImageUrl(
+          item.imageUrl,
+          item.image,
+          item.thumbnailUrl,
+          item.photoUrl
+        ),
 
       stockQuantity:
         item.quantityOnHand ?? 0,

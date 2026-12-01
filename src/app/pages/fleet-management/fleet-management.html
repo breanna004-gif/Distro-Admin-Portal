@@ -77,16 +77,12 @@
           <tr *ngFor="let vehicle of filteredVehicles; trackBy: trackByVehicleId">
             <td>
               <div class="vehicle-cell">
-                <div class="vehicle-icon">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"
-                    aria-hidden="true">
-                    <path d="M3 6h11v11H3z"></path>
-                    <path d="M14 10h4l3 3v4h-7z"></path>
-                    <circle cx="7.5" cy="19" r="2"></circle>
-                    <circle cx="18" cy="19" r="2"></circle>
-                  </svg>
-                </div>
+                <app-media-thumb
+                  [src]="vehicle.imageUrl || vehicle.imageUrls?.[0]"
+                  [alt]="vehicle.registrationNumber"
+                  variant="vehicle"
+                  size="sm"
+                />
                 <div class="vehicle-info">
                   <strong>{{ vehicle.registrationNumber }}</strong>
                   <span>
@@ -260,6 +256,15 @@
           <textarea name="notes" [(ngModel)]="form.notes" rows="3"
             placeholder="Optional vehicle notes"></textarea>
         </label>
+        <div class="form-field">
+          <app-image-picker
+            label="Vehicle photo"
+            hint="PNG, JPG, WEBP, or GIF up to 5 MB (optional)"
+            variant="vehicle"
+            [selectedFile]="selectedImageFile"
+            (fileChange)="selectedImageFile = $event"
+          />
+        </div>
       </section>
 
       <div class="panel-actions">
@@ -290,6 +295,47 @@
       <button class="close-button" type="button" (click)="closeDetails()"
         aria-label="Close">×</button>
     </header>
+
+    <section class="detail-section">
+      <h3>Vehicle photo</h3>
+      <div class="vehicle-photo-row">
+        <app-media-thumb
+          [src]="vehicle.imageUrl || vehicle.imageUrls?.[0]"
+          [alt]="vehicle.registrationNumber"
+          variant="vehicle"
+          size="xl"
+        />
+        <div class="vehicle-photo-upload">
+          <app-image-picker
+            [compact]="true"
+            label=""
+            variant="vehicle"
+            [existingUrl]="vehicle.imageUrl || vehicle.imageUrls?.[0]"
+            [selectedFile]="detailImageFile"
+            [uploading]="uploadingVehicleImage"
+            (fileChange)="detailImageFile = $event"
+          />
+          <button
+            *ngIf="detailImageFile"
+            class="secondary-button upload-photo-button"
+            type="button"
+            [disabled]="uploadingVehicleImage"
+            (click)="uploadSelectedVehiclePhoto()"
+          >
+            {{ uploadingVehicleImage ? 'Uploading…' : 'Save photo' }}
+          </button>
+        </div>
+      </div>
+      <div *ngIf="vehicle.imageUrls?.length && vehicle.imageUrls!.length > 1" class="vehicle-gallery">
+        <app-media-thumb
+          *ngFor="let img of vehicle.imageUrls"
+          [src]="img"
+          [alt]="vehicle.registrationNumber"
+          variant="vehicle"
+          size="md"
+        />
+      </div>
+    </section>
 
     <section class="detail-section">
       <h3>Vehicle specifications</h3>

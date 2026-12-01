@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { map, Observable } from 'rxjs';
 import { ApiCollection, unwrapApiCollection } from './api-collection';
+import { MediaService } from './media.service';
 import {
   CargoCategory,
   Vehicle,
@@ -35,6 +36,11 @@ interface BackendVehicle {
   lastServiceDate?: string | null;
   nextServiceDate?: string | null;
   notes?: string | null;
+  imageUrl?: string | null;
+  photoUrl?: string | null;
+  image?: string | null;
+  thumbnailUrl?: string | null;
+  imageUrls?: string[] | null;
   createdAt?: string | null;
 }
 
@@ -43,6 +49,7 @@ interface BackendVehicle {
 })
 export class FleetManagementService {
   private readonly http = inject(HttpClient);
+  private readonly mediaService = inject(MediaService);
   private readonly apiUrl = '/api/v1/vehicles';
 
   getVehicles(): Observable<Vehicle[]> {
@@ -100,7 +107,24 @@ export class FleetManagementService {
       .pipe(map(vehicle => this.mapVehicle(vehicle)));
   }
 
+  uploadVehicleImage(vehicleId: string, file: File): Observable<string | null> {
+    return this.mediaService.uploadImage(`${this.apiUrl}/${vehicleId}/image`, file);
+  }
+
   private mapVehicle(vehicle: BackendVehicle): Vehicle {
+    const imageUrls = Array.isArray(vehicle.imageUrls)
+      ? vehicle.imageUrls
+          .map(url => url?.trim())
+          .filter((url): url is string => !!url)
+      : undefined;
+    const primaryImage =
+      [
+        vehicle.imageUrl,
+        vehicle.photoUrl,
+        vehicle.image,
+        vehicle.thumbnailUrl,
+        imageUrls?.[0]
+      ].find(url => typeof url === 'string' && !!url.trim())?.trim() ?? null;
     const rawStatus = vehicle.status?.toUpperCase();
     const status: VehicleStatus =
       rawStatus === 'ACTIVE' || rawStatus === 'AVAILABLE'
@@ -138,6 +162,8 @@ export class FleetManagementService {
       lastServiceDate: vehicle.lastServiceDate ?? '',
       nextServiceDate: vehicle.nextServiceDate ?? '',
       notes: vehicle.notes ?? '',
+      imageUrl: primaryImage,
+      imageUrls,
       createdAt: vehicle.createdAt ?? ''
     };
   }

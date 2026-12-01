@@ -73,4 +73,20 @@ describe('organization role guards', () => {
       organizationManagementGuard({} as never, {} as never)
     )).not.toBe(true);
   });
+
+  it('allows platform admins to access organization management routes', () => {
+    setUser('PLATFORM_ADMIN');
+
+    expect(TestBed.runInInjectionContext(() =>
+      organizationManagementGuard({} as never, {} as never)
+    )).toBe(true);
+  });
+
+  it('blocks distributor and manufacturer staff from organization management routes', () => {
+    setUser('DISTRIBUTOR_STAFF', 'DISTRIBUTOR');
+
+    expect(TestBed.runInInjectionContext(() =>
+      organizationManagementGuard({} as never, {} as never)
+    )).not.toBe(true);
+  });
 });
