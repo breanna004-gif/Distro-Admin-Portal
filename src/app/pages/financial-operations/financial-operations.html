@@ -74,6 +74,14 @@
     >
       Webhook Events
     </button>
+    <button
+      type="button"
+      class="tab-button"
+      [class.active]="activeTab === 'customerOrders'"
+      (click)="switchTab('customerOrders')"
+    >
+      Customer orders
+    </button>
   </nav>
 
   <!-- Alerts -->
@@ -767,6 +775,67 @@
           </tr>
           <tr *ngIf="webhookEvents.length === 0">
             <td colspan="8" class="empty-cell">No webhook logs available.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div *ngIf="!loading && activeTab === 'customerOrders'" class="tab-content">
+    <p *ngIf="customerOrderSummary && !customerOrderSummary.enabled">
+      Customer-order holding is off. Collected payments still credit the distributor in full.
+    </p>
+    <div class="table-scroll" *ngIf="customerOrderSummary as summary">
+      <table>
+        <tbody>
+          <tr><th>Fee rate</th><td>{{ summary.feeRatePercent | number:'1.2-2' }}%</td></tr>
+          <tr><th>Platform fees on pending orders</th><td>KES {{ summary.platformFeesOnPendingOrders | number:'1.2-2' }}</td></tr>
+          <tr><th>Cleared MyDistro delivery</th><td>KES {{ summary.clearedPlatformDelivery | number:'1.2-2' }}</td></tr>
+        </tbody>
+      </table>
+      <h2>Pending distributor balances</h2>
+      <table>
+        <thead><tr><th>Organization</th><th>Amount</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let row of balanceRows(summary.pendingByOrganization)">
+            <td>{{ row.organizationId }}</td>
+            <td>KES {{ row.amount | number:'1.2-2' }}</td>
+          </tr>
+          <tr *ngIf="balanceRows(summary.pendingByOrganization).length === 0">
+            <td colspan="2" class="empty-cell">No pending balances.</td>
+          </tr>
+        </tbody>
+      </table>
+      <h2>Cleared distributor balances</h2>
+      <table>
+        <thead><tr><th>Organization</th><th>Amount</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let row of balanceRows(summary.clearedByOrganization)">
+            <td>{{ row.organizationId }}</td>
+            <td>KES {{ row.amount | number:'1.2-2' }}</td>
+          </tr>
+          <tr *ngIf="balanceRows(summary.clearedByOrganization).length === 0">
+            <td colspan="2" class="empty-cell">No cleared balances.</td>
+          </tr>
+        </tbody>
+      </table>
+      <h2>Exceptions</h2>
+      <table>
+        <thead><tr><th>Order</th><th>State</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let orderId of summary.failedOrderIds">
+            <td>{{ orderId }}</td><td>Failed</td><td></td>
+          </tr>
+          <tr *ngFor="let orderId of summary.heldOrderIds">
+            <td>{{ orderId }}</td>
+            <td>Held</td>
+            <td>
+              <button type="button" class="secondary-button" [disabled]="actionLoading" (click)="releaseCustomerOrder(orderId)">Release</button>
+              <button type="button" class="secondary-button" [disabled]="actionLoading" (click)="refundCustomerOrder(orderId)">Refund</button>
+            </td>
+          </tr>
+          <tr *ngIf="summary.failedOrderIds.length === 0 && summary.heldOrderIds.length === 0">
+            <td colspan="3" class="empty-cell">No failed or held orders.</td>
           </tr>
         </tbody>
       </table>

@@ -41,6 +41,9 @@ describe('FinancialOperations', () => {
     reviewBeneficiary: ReturnType<typeof vi.fn>;
     getWebhookEvents: ReturnType<typeof vi.fn>;
     retryWebhook: ReturnType<typeof vi.fn>;
+    getCustomerOrderReconciliation: ReturnType<typeof vi.fn>;
+    releaseCustomerOrderHold: ReturnType<typeof vi.fn>;
+    refundCustomerOrderHold: ReturnType<typeof vi.fn>;
   };
 
   const mockSettlement: Settlement = {
@@ -158,7 +161,19 @@ describe('FinancialOperations', () => {
       getBeneficiaries: vi.fn(() => of([mockBeneficiary])),
       reviewBeneficiary: vi.fn(() => of({ ...mockBeneficiary, status: 'APPROVED' })),
       getWebhookEvents: vi.fn(() => of({ content: [mockWebhook], totalElements: 1, totalPages: 1 })),
-      retryWebhook: vi.fn(() => of({ id: 'wh-1', success: true }))
+      retryWebhook: vi.fn(() => of({ id: 'wh-1', success: true })),
+      getCustomerOrderReconciliation: vi.fn(() => of({
+        enabled: true,
+        feeRatePercent: 3,
+        platformFeesOnPendingOrders: 240,
+        pendingByOrganization: { 'org-1': 7760 },
+        clearedByOrganization: {},
+        clearedPlatformDelivery: 0,
+        failedOrderIds: [],
+        heldOrderIds: ['order-1']
+      })),
+      releaseCustomerOrderHold: vi.fn(() => of(undefined)),
+      refundCustomerOrderHold: vi.fn(() => of(undefined))
     };
 
     TestBed.configureTestingModule({
@@ -189,6 +204,18 @@ describe('FinancialOperations', () => {
       expect(component.activeTab).toBe('ledger');
       expect(serviceMock.getJournals).toHaveBeenCalled();
       expect(component.journals).toEqual([mockJournal]);
+    });
+
+    it('shows pending customer-order balances and releases a hold', () => {
+      component.switchTab('customerOrders');
+
+      expect(serviceMock.getCustomerOrderReconciliation).toHaveBeenCalled();
+      expect(component.balanceRows(component.customerOrderSummary?.pendingByOrganization)).toEqual([
+        { organizationId: 'org-1', amount: 7760 }
+      ]);
+
+      component.releaseCustomerOrder('order-1');
+      expect(serviceMock.releaseCustomerOrderHold).toHaveBeenCalledWith('order-1');
     });
 
     it('switches to disputes tab and loads disputes and refunds', () => {
