@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { BehaviorSubject } from 'rxjs';
 
 @Injectable({
   providedIn: 'root'
@@ -6,6 +7,9 @@ import { Injectable } from '@angular/core';
 export class ThemeService {
 
   private readonly themeKey = 'admin_theme';
+  private readonly isDarkSubject = new BehaviorSubject<boolean>(true);
+  readonly isDark$ = this.isDarkSubject.asObservable();
+  private transitionTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
     this.initializeTheme();
@@ -38,11 +42,24 @@ export class ThemeService {
   /**
    * Apply a specific theme.
    */
-  private applyTheme(theme: 'light' | 'dark'): void {
+  private applyTheme(theme: 'light' | 'dark', animate: boolean = false): void {
 
     const isDark = theme === 'dark';
+    const root = document.documentElement;
 
-    document.documentElement.setAttribute(
+    if (animate) {
+      if (this.transitionTimer) {
+        clearTimeout(this.transitionTimer);
+      }
+      root.classList.add('theme-switching');
+      void root.offsetWidth;
+      this.transitionTimer = setTimeout(() => {
+        root.classList.remove('theme-switching');
+        this.transitionTimer = undefined;
+      }, 280);
+    }
+
+    root.setAttribute(
       'data-theme',
       theme
     );
@@ -51,6 +68,8 @@ export class ThemeService {
       'dark-mode',
       isDark
     );
+
+    this.isDarkSubject.next(isDark);
 
     const favicon = document.getElementById('app-favicon');
     favicon?.setAttribute(
@@ -83,7 +102,7 @@ export class ThemeService {
       ? 'light'
       : 'dark';
 
-    this.applyTheme(nextTheme);
+    this.applyTheme(nextTheme, true);
   }
 
 
@@ -92,7 +111,7 @@ export class ThemeService {
    */
   setDarkMode(): void {
 
-    this.applyTheme('dark');
+    this.applyTheme('dark', true);
   }
 
 
@@ -101,6 +120,6 @@ export class ThemeService {
    */
   setLightMode(): void {
 
-    this.applyTheme('light');
+    this.applyTheme('light', true);
   }
 }

@@ -28,6 +28,15 @@
   flex: 1 1 320px;
 }
 
+.eyebrow {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--primary);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+}
+
 .header-content h1 {
   margin: 0 0 7px;
   color: var(--text-primary);
@@ -91,6 +100,75 @@
 .period-selector select:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.refresh-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--card-background);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.refresh-button:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--soft-background);
+}
+
+.refresh-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.refresh-button svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.refresh-button svg.spinning {
+  animation: report-spin 0.8s linear infinite;
+}
+
+.report-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.report-tabs button {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card-background);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.report-tabs button:hover {
+  border-color: var(--primary);
+  color: var(--text-primary);
+}
+
+.report-tabs button.active {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #ffffff;
 }
 
 
@@ -166,8 +244,8 @@
 
 .kpi-card {
   min-width: 0;
-  padding: 20px;
-  text-align: center;
+  padding: 18px 20px;
+  text-align: left;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--card-background);
@@ -186,12 +264,28 @@
 .kpi-top {
   display: flex;
   align-items: center;
-  justify-content: center;
-  margin-bottom: 18px;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
 }
 
 .kpi-icon {
-  display: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+
+.kpi-icon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .revenue-icon {
@@ -228,12 +322,16 @@
   color: var(--success);
 }
 
+.change.negative {
+  background: var(--danger-background);
+  color: var(--danger);
+}
+
 .kpi-label {
-  margin-bottom: 7px;
+  margin-bottom: 5px;
   color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 500;
-  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .kpi-value {
@@ -243,13 +341,11 @@
   font-weight: 750;
   line-height: 1.2;
   letter-spacing: -0.4px;
-  text-align: center;
 }
 
 .kpi-period {
   color: var(--text-muted);
   font-size: 11px;
-  text-align: center;
 }
 
 
@@ -793,16 +889,71 @@
   justify-content: center;
   gap: 8px;
   text-align: center;
-  color: #94a3b8;
+  color: var(--text-muted);
   padding: 24px;
+}
+
+.chart-empty-state.compact {
+  min-height: 150px;
 }
 
 .chart-empty-state p {
   margin: 0;
-  color: #e2e8f0;
+  color: var(--text-primary);
   font-weight: 600;
 }
 
 .chart-empty-state span {
-  font-size: 0.875rem;
+  font-size: 12px;
+}
+
+.chart-grid.single-column,
+.analytics-grid.single-column {
+  grid-template-columns: 1fr;
+}
+
+.partner-section {
+  margin-top: 18px;
+}
+
+.partner-table-wrap {
+  overflow-x: auto;
+}
+
+.partner-table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.partner-table-wrap th {
+  padding: 11px 14px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  background: var(--soft-background);
+  border-bottom: 1px solid var(--border);
+}
+
+.partner-table-wrap td {
+  padding: 12px 14px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-light);
+}
+
+.partner-table-wrap td strong {
+  color: var(--text-primary);
+}
+
+.org-type-pill {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--primary-light);
+  color: var(--primary);
+  font-size: 10px;
+  font-weight: 700;
 }

@@ -7,1048 +7,389 @@
   <section class="welcome-section">
 
     <div class="welcome-content">
-
-      <span class="eyebrow">
-        SUPPLY CHAIN OVERVIEW
-      </span>
-
-      <h2>
-        Welcome back, Admin
-      </h2>
-
-      <p>
-        Here's what's happening across your supply chain today.
-      </p>
-
+      <span class="eyebrow">SUPPLY CHAIN OVERVIEW</span>
+      <h2>Welcome back, Admin</h2>
+      <p>Live operations across orders, fleet, inventory, and partner organizations.</p>
     </div>
 
+    <div class="header-controls">
+      <div class="date-card">
+        <span>Today</span>
+        <strong>{{ currentDate }}</strong>
+        @if (currentTime) {
+          <small>{{ currentTime }}</small>
+        }
+      </div>
 
-    <div class="date-card">
+      <div class="header-actions">
+        <button
+          type="button"
+          class="refresh-button"
+          [disabled]="loading"
+          (click)="loadDashboard()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" [class.spinning]="loading">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+            <path d="M21 3v6h-6"></path>
+          </svg>
+          <span>{{ loading ? 'Refreshing…' : 'Refresh' }}</span>
+        </button>
 
-      <span>Today</span>
-
-      <strong>
-        {{ currentDate }}
-      </strong>
-
-      <small *ngIf="currentTime">
-        {{ currentTime }}
-      </small>
-
+        <a class="reports-link" routerLink="/reports">
+          <span>Full Reports</span>
+          <span aria-hidden="true">→</span>
+        </a>
+      </div>
     </div>
 
   </section>
-
 
   <!-- =========================================
        ERROR MESSAGE
        ========================================= -->
 
-  <div
-    *ngIf="errorMessage"
-    class="dashboard-card"
-    style="margin-bottom: 24px;"
-  >
-
-    <p>
-      {{ errorMessage }}
-    </p>
-
-    <button
-      type="button"
-      (click)="loadDashboard()"
-    >
-      Try Again
-    </button>
-
-  </div>
-
+  @if (errorMessage) {
+    <div class="dashboard-alert" role="alert">
+      <p>{{ errorMessage }}</p>
+      <button type="button" (click)="loadDashboard()">Try Again</button>
+    </div>
+  }
 
   <!-- =========================================
-       KPI CARDS
+       PRIMARY KPI CARDS (4-COLUMN BALANCED)
        ========================================= -->
 
-  <section class="kpi-grid">
+  <section class="kpi-grid" aria-label="Key platform metrics">
 
-
-    <!-- USERS -->
-
-    <div class="kpi-card">
-
+    <!-- Orders & Payments -->
+    <a class="kpi-card" routerLink="/orders">
       <div class="kpi-top">
-
-        <div class="kpi-icon">
-
-          <svg
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-          >
-
-            <path
-              d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"
-            ></path>
-
-            <circle
-              cx="9"
-              cy="7"
-              r="4"
-            ></circle>
-
-            <path
-              d="M22 21v-2a4 4 0 0 0-3-3.87"
-            ></path>
-
-            <path
-              d="M16 3.13a4 4 0 0 1 0 7.75"
-            ></path>
-
+        <div class="kpi-icon blue">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 2h12v20H6z"></path>
+            <path d="M9 6h6M9 10h6M9 14h4"></path>
           </svg>
-
         </div>
-
-        <span
-          *ngIf="loading"
-          class="trend"
-        >
-          Loading...
+        <span class="kpi-pill" [class.warning]="pendingOrders > 0">
+          {{ pendingOrders | number }} pending
         </span>
-
       </div>
 
-
-      <span class="kpi-label">
-        Total Users
-      </span>
-
-
+      <span class="kpi-label">Total Orders</span>
       <strong class="kpi-value">
-
-        <ng-container *ngIf="!loading; else usersLoading">
-          {{ totalUsers === null ? '—' : (totalUsers | number) }}
-        </ng-container>
-
-        <ng-template #usersLoading>
-          —
-        </ng-template>
-
+        {{ loading ? '—' : (totalOrders | number) }}
       </strong>
-
-
       <span class="kpi-description">
-        Registered platform users
+        {{ totalPayments | number }} payment records tracked
       </span>
+    </a>
 
-
-    </div>
-
-
-
-    <!-- MANUFACTURERS -->
-
-    <div class="kpi-card">
-
+    <!-- Fleet & Trips -->
+    <a class="kpi-card" routerLink="/trips">
       <div class="kpi-top">
-
-        <div class="kpi-icon">
-
-          <svg
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-          >
-
-            <path d="M3 21h18"></path>
-
-            <path
-              d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16"
-            ></path>
-
-            <path d="M9 7h1"></path>
-            <path d="M14 7h1"></path>
-
-            <path d="M9 11h1"></path>
-            <path d="M14 11h1"></path>
-
-            <path d="M9 15h1"></path>
-            <path d="M14 15h1"></path>
-
-          </svg>
-
-        </div>
-
-      </div>
-
-
-      <span class="kpi-label">
-        Manufacturers
-      </span>
-
-
-      <strong class="kpi-value">
-
-        <ng-container
-          *ngIf="!loading; else manufacturersLoading"
-        >
-          {{ totalManufacturers | number }}
-        </ng-container>
-
-        <ng-template #manufacturersLoading>
-          —
-        </ng-template>
-
-      </strong>
-
-
-      <span class="kpi-description">
-        Registered manufacturers
-      </span>
-
-    </div>
-
-
-
-    <!-- DISTRIBUTORS -->
-
-    <div class="kpi-card">
-
-      <div class="kpi-top">
-
-        <div class="kpi-icon">
-
-          <svg
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-          >
-
+        <div class="kpi-icon green">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 7h11v10H3z"></path>
             <path d="M14 10h4l3 3v4h-7z"></path>
             <circle cx="7.5" cy="18" r="1.5"></circle>
             <circle cx="17.5" cy="18" r="1.5"></circle>
-
           </svg>
-
         </div>
-
+        <span class="kpi-pill positive">
+          {{ activeTripsCount | number }} active
+        </span>
       </div>
 
-
-      <span class="kpi-label">
-        Distributors
-      </span>
-
-
+      <span class="kpi-label">Trips &amp; Fleet</span>
       <strong class="kpi-value">
-
-        <ng-container
-          *ngIf="!loading; else distributorsLoading"
-        >
-          {{ totalDistributors | number }}
-        </ng-container>
-
-        <ng-template #distributorsLoading>
-          —
-        </ng-template>
-
+        {{ loading ? '—' : (totalTrips | number) }}
       </strong>
-
-
       <span class="kpi-description">
-        Registered distributors
+        {{ fleetTotal | number }} registered fleet vehicles
       </span>
+    </a>
 
-
-    </div>
-
-
-
-    <!-- PRODUCTS -->
-
-    <div class="kpi-card">
-
+    <!-- Catalog & Inventory -->
+    <a class="kpi-card" routerLink="/inventory">
       <div class="kpi-top">
-
-        <div class="kpi-icon">
-
-          <svg
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-          >
-
-            <path
-              d="m21 8-9-5-9 5 9 5 9-5Z"
-            ></path>
-
-            <path
-              d="m3 12 9 5 9-5"
-            ></path>
-
-            <path
-              d="m3 16 9 5 9-5"
-            ></path>
-
+        <div class="kpi-icon orange">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m21 8-9-5-9 5 9 5 9-5Z"></path>
+            <path d="m3 12 9 5 9-5"></path>
+            <path d="m3 16 9 5 9-5"></path>
           </svg>
-
         </div>
-
+        <span class="kpi-pill" [class.warning]="lowStockProducts > 0">
+          {{ lowStockProducts | number }} low stock
+        </span>
       </div>
 
-
-      <span class="kpi-label">
-        Products
-      </span>
-
-
+      <span class="kpi-label">Products &amp; Stock</span>
       <strong class="kpi-value">
-
-        <ng-container *ngIf="!loading; else productsLoading">
-          {{ totalProducts | number }}
-        </ng-container>
-
-        <ng-template #productsLoading>
-          —
-        </ng-template>
-
+        {{ loading ? '—' : (totalProducts | number) }}
       </strong>
-
-
       <span class="kpi-description">
-        Products across the platform
+        @if (loading) {
+          Loading inventory...
+        } @else if (totalStockUnits === null) {
+          Stock units unavailable
+        } @else {
+          {{ totalStockUnits | number }} total stock units
+        }
       </span>
+    </a>
 
-
-    </div>
-
-
-
-    <!-- LOW STOCK -->
-
-    <div class="kpi-card">
-
+    <!-- Network & Users -->
+    <a class="kpi-card" routerLink="/users">
       <div class="kpi-top">
-
-        <div class="kpi-icon">
-
-          <svg
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-          >
-
-            <path d="M3 3v18h18"></path>
-
-            <path
-              d="m7 16 4-5 3 3 5-7"
-            ></path>
-
+        <div class="kpi-icon purple">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
           </svg>
-
         </div>
-
+        <span class="kpi-pill">
+          {{ totalManufacturers + totalDistributors | number }} orgs
+        </span>
       </div>
 
-
-      <span class="kpi-label">
-        Low Stock Alerts
-      </span>
-
-
+      <span class="kpi-label">Platform Users</span>
       <strong class="kpi-value">
-
-        <ng-container *ngIf="!loading; else stockLoading">
-          {{ lowStockProducts | number }}
-        </ng-container>
-
-        <ng-template #stockLoading>
-          —
-        </ng-template>
-
+        {{ loading ? '—' : (totalUsers === null ? '—' : (totalUsers | number)) }}
       </strong>
-
-
       <span class="kpi-description">
-        Products requiring attention
+        {{ totalManufacturers | number }} manufacturers · {{ totalDistributors | number }} distributors
       </span>
-
-
-    </div>
+    </a>
 
   </section>
 
-
-
   <!-- =========================================
-       ANALYTICS
+       ANALYTICS ROW
        ========================================= -->
 
   <section class="analytics-grid">
 
-
-    <!-- ORDERS OVERVIEW -->
-
+    <!-- Orders & Revenue Chart -->
     <div class="dashboard-card orders-chart">
-
       <div class="card-heading">
-
         <div>
-
-          <h3>
-            Orders Overview
-          </h3>
-
+          <h3>Orders &amp; Revenue Trend</h3>
           <p>
-            Live order activity across the platform
+            {{ chartMetric === 'revenue' ? 'Order value (KES) across recent periods' : 'Order volume across recent periods' }}
           </p>
-
         </div>
 
-      </div>
-
-
-      <div class="chart-area">
-
-        <div class="y-axis">
-
-          <span>Total</span>
-          <span>Pending</span>
-
-        </div>
-
-
-        <div class="chart">
-
-          <div class="grid-line"></div>
-          <div class="grid-line"></div>
-          <div class="grid-line"></div>
-          <div class="grid-line"></div>
-
-
-          <div
-            class="chart-bars"
-            style="
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              gap: 70px;
-              height: 100%;
-            "
-          >
-
-            <div class="bar-column">
-
-              <div
-                class="bar active-bar"
-                [style.height.%]="getOrderBarHeight(totalOrders)"
-              ></div>
-
-              <span>
-                Total Orders
-              </span>
-
-              <strong>
-                {{ totalOrders | number }}
-              </strong>
-
-            </div>
-
-
-            <div class="bar-column">
-
-              <div
-                class="bar"
-                [style.height.%]="getOrderBarHeight(pendingOrders)"
-              ></div>
-
-              <span>
-                Pending
-              </span>
-
-              <strong>
-                {{ pendingOrders | number }}
-              </strong>
-
-            </div>
-
+        <div class="chart-controls">
+          <div class="segmented-toggle" role="group" aria-label="Chart metric">
+            <button
+              type="button"
+              [class.active]="chartMetric === 'orders'"
+              (click)="setChartMetric('orders')"
+            >
+              Orders
+            </button>
+            <button
+              type="button"
+              [class.active]="chartMetric === 'revenue'"
+              (click)="setChartMetric('revenue')"
+            >
+              Revenue
+            </button>
           </div>
 
+          <select
+            [(ngModel)]="selectedPeriod"
+            (change)="onPeriodChange()"
+            aria-label="Select chart period"
+          >
+            <option value="30_DAYS">Last 30 days</option>
+            <option value="6_MONTHS">Last 6 months</option>
+            <option value="12_MONTHS">Last 12 months</option>
+          </select>
         </div>
-
       </div>
 
+      <div class="chart-canvas-wrap">
+        <canvas
+          baseChart
+          [data]="trendChartData"
+          [options]="trendChartOptions"
+          [type]="trendChartType"
+        ></canvas>
+      </div>
     </div>
 
-
-
-    <!-- PLATFORM ACTIVITY -->
-
+    <!-- Fleet & Logistics Breakdown -->
     <div class="dashboard-card category-card">
-
       <div class="card-heading">
-
         <div>
-
-          <h3>
-            Platform Activity
-          </h3>
-
+          <h3>{{ usingOrderFallbackDonut ? 'Operations Breakdown' : 'Fleet Status' }}</h3>
           <p>
-            Current live platform metrics
+            {{ usingOrderFallbackDonut ? 'Current platform workload' : 'Live availability across your vehicles' }}
           </p>
-
         </div>
 
+        <a class="view-all" [routerLink]="usingOrderFallbackDonut ? '/orders' : '/fleet'">
+          {{ usingOrderFallbackDonut ? 'Orders →' : 'Fleet →' }}
+        </a>
       </div>
 
-
       <div class="category-content">
-
-
         <div
           class="donut"
           [style.background]="getActivityGradient()"
         >
-
           <div class="donut-center">
-
-            <strong>
-              {{ totalProducts | number }}
-            </strong>
-
-            <span>
-              Products
-            </span>
-
+            <strong>{{ fleetTotal | number }}</strong>
+            <span>{{ usingOrderFallbackDonut ? 'Orders' : 'Vehicles' }}</span>
           </div>
-
         </div>
-
 
         <div class="legend">
-
-
-          <div>
-
-            <span class="legend-dot blue-dot"></span>
-
-            <span>
-              Total Orders
-            </span>
-
-            <strong>
-              {{ totalOrders | number }}
-            </strong>
-
-          </div>
-
-
-          <div>
-
-            <span class="legend-dot green-dot"></span>
-
-            <span>
-              Pending Orders
-            </span>
-
-            <strong>
-              {{ pendingOrders | number }}
-            </strong>
-
-          </div>
-
-
-          <div>
-
-            <span class="legend-dot orange-dot"></span>
-
-            <span>
-              Payments
-            </span>
-
-            <strong>
-              {{ totalPayments | number }}
-            </strong>
-
-          </div>
-
-
-          <div>
-
-            <span class="legend-dot purple-dot"></span>
-
-            <span>
-              Trips
-            </span>
-
-            <strong>
-              {{ totalTrips | number }}
-            </strong>
-
-          </div>
-
-
-          <div>
-
-            <span class="legend-dot red-dot"></span>
-
-            <span>
-              Low Stock
-            </span>
-
-            <strong>
-              {{ lowStockProducts | number }}
-            </strong>
-
-          </div>
-
-
+          @for (segment of fleetSegments; track segment.label) {
+            <div>
+              <span class="legend-dot" [style.background]="segment.color"></span>
+              <span>{{ segment.label }}</span>
+              <strong>{{ segment.count | number }}</strong>
+            </div>
+          }
         </div>
-
       </div>
-
     </div>
 
   </section>
 
-
-
   <!-- =========================================
-       BOTTOM SECTION
+       OPERATIONAL LISTS
        ========================================= -->
 
   <section class="bottom-grid">
 
-
-    <!-- ORDERS -->
-
+    <!-- Recent Orders -->
     <div class="dashboard-card">
-
       <div class="card-heading">
-
         <div>
-
-          <h3>
-            Order Activity
-          </h3>
-
-          <p>
-            Current order statistics from the platform
-          </p>
-
+          <h3>Recent Orders</h3>
+          <p>Latest customer orders across the platform</p>
         </div>
 
+        <a class="view-all" routerLink="/orders">View all →</a>
       </div>
 
-
-      <div class="orders-list">
-
-
-        <div class="order-row">
-
-          <div>
-
-            <strong>
-              Total Orders
-            </strong>
-
-            <span>
-              All orders currently recorded
-            </span>
-
-          </div>
-
-
-          <span>
-            {{ totalOrders | number }}
-          </span>
-
-
-          <strong>
-            {{ totalOrders | number }}
-          </strong>
-
-
-          <span class="status delivered">
-            Recorded
-          </span>
-
+      @if (recentOrders.length === 0) {
+        <div class="empty-panel">
+          <p>No recent orders recorded yet.</p>
+          <a routerLink="/orders" class="panel-action-link">Go to Orders</a>
         </div>
+      } @else {
+        <div class="orders-list">
+          @for (order of recentOrders; track order.id) {
+            <a class="order-row" routerLink="/orders">
+              <div class="order-lead">
+                <app-media-thumb
+                  [src]="orderPreviewImage(order)"
+                  [alt]="order.orderNumber || order.id"
+                  [fallbackText]="(order.orderNumber || order.customerName || 'O').charAt(0)"
+                  size="sm"
+                />
+                <div class="order-meta">
+                  <strong>{{ order.orderNumber || order.id }}</strong>
+                  <span>{{ order.customerName }} · {{ order.itemCount }} item{{ order.itemCount === 1 ? '' : 's' }}</span>
+                </div>
+              </div>
 
+              <span class="order-org">
+                {{ order.organizationName || 'Independent' }}
+              </span>
 
+              <strong class="order-amount">
+                KES {{ order.totalAmount | number }}
+              </strong>
 
-        <div class="order-row">
-
-          <div>
-
-            <strong>
-              Pending Orders
-            </strong>
-
-            <span>
-              Orders awaiting processing
-            </span>
-
-          </div>
-
-
-          <span>
-            {{ pendingOrders | number }}
-          </span>
-
-
-          <strong>
-            {{ pendingOrders | number }}
-          </strong>
-
-
-          <span class="status processing">
-            Pending
-          </span>
-
+              <span class="status" [ngClass]="orderStatusTone(order.status)">
+                {{ formatStatus(order.status) }}
+              </span>
+            </a>
+          }
         </div>
-
-
-
-        <div class="order-row">
-
-          <div>
-
-            <strong>
-              Payments
-            </strong>
-
-            <span>
-              Payment records on the platform
-            </span>
-
-          </div>
-
-
-          <span>
-            —
-          </span>
-
-
-          <strong>
-            {{ totalPayments | number }}
-          </strong>
-
-
-          <span class="status transit">
-            Recorded
-          </span>
-
-        </div>
-
-
-
-        <div class="order-row">
-
-          <div>
-
-            <strong>
-              Trips
-            </strong>
-
-            <span>
-              Recorded supply-chain trips
-            </span>
-
-          </div>
-
-
-          <span>
-            —
-          </span>
-
-
-          <strong>
-            {{ totalTrips | number }}
-          </strong>
-
-
-          <span class="status delivered">
-            Recorded
-          </span>
-
-        </div>
-
-
-      </div>
-
+      }
     </div>
 
-
-
-    <!-- LOW STOCK -->
-
+    <!-- Needs Attention & Low Stock -->
     <div class="dashboard-card">
-
       <div class="card-heading">
-
         <div>
+          <h3>Needs Attention</h3>
+          <p>Approvals, pending dispatches, and low-stock items</p>
+        </div>
 
-          <h3>
-            Low Stock Alerts
-          </h3>
+        <a class="view-all" routerLink="/inventory">Inventory →</a>
+      </div>
 
+      <div class="attention-chips">
+        <a class="attention-chip" routerLink="/orders">
+          <span>Pending Orders</span>
+          <strong [class.warn]="pendingOrders > 0">{{ pendingOrders | number }}</strong>
+        </a>
+        <a class="attention-chip" routerLink="/products">
+          <span>Pending Products</span>
+          <strong [class.warn]="pendingProductsCount > 0">{{ pendingProductsCount | number }}</strong>
+        </a>
+        <a class="attention-chip" routerLink="/drivers">
+          <span>Pending Drivers</span>
+          <strong [class.warn]="pendingDriversCount > 0">{{ pendingDriversCount | number }}</strong>
+        </a>
+      </div>
+
+      <div class="stock-section-title">
+        <span>LOW STOCK INVENTORY</span>
+        <strong>{{ lowStockProducts | number }} alerts</strong>
+      </div>
+
+      @if (lowStockItems.length === 0) {
+        <div class="empty-panel compact">
           <p>
-            Products requiring attention
+            {{ lowStockProducts > 0 ? lowStockProducts + ' low-stock product(s) flagged.' : 'All monitored stock levels look healthy.' }}
           </p>
-
         </div>
+      } @else {
+        <div class="stock-list">
+          @for (item of lowStockItems; track item.id) {
+            <a class="stock-row" routerLink="/inventory">
+              <div class="stock-product">
+                <app-media-thumb
+                  [src]="item.imageUrl"
+                  [alt]="item.productName"
+                  [fallbackText]="item.productName.charAt(0) || '?'"
+                  size="sm"
+                />
+                <div class="stock-meta">
+                  <strong>{{ item.productName }}</strong>
+                  <span>SKU: {{ item.sku || '—' }}</span>
+                </div>
+              </div>
 
-      </div>
-
-
-      <div class="stock-list">
-
-
-        <div class="stock-row">
-
-          <div class="stock-product">
-
-            <div class="stock-icon">
-
-              <svg
-                viewBox="0 0 24 24"
-                aria-hidden="true"
+              <strong
+                [class.stock-danger]="item.status === 'OUT_OF_STOCK'"
+                [class.stock-warning]="item.status !== 'OUT_OF_STOCK'"
               >
-
-                <path
-                  d="M5 12a7 7 0 0 1 14 0"
-                ></path>
-
-                <path
-                  d="M5 12v3"
-                ></path>
-
-                <path
-                  d="M19 12v3"
-                ></path>
-
-                <path
-                  d="M3 15h4v4H3z"
-                ></path>
-
-                <path
-                  d="M17 15h4v4h-4z"
-                ></path>
-
-              </svg>
-
-            </div>
-
-
-            <div>
-
-              <strong>
-                Low Stock Products
+                {{ item.availableQuantity ?? item.quantity | number }} left
               </strong>
 
-              <span>
-                Products requiring attention
-              </span>
-
-            </div>
-
-          </div>
-
-
-          <strong class="stock-warning">
-
-            {{ lowStockProducts | number }} products
-
-          </strong>
-
-
-          <span class="stock-badge warning">
-
-            Attention Required
-
-          </span>
-
-        </div>
-
-
-
-        <div class="stock-row">
-
-          <div class="stock-product">
-
-            <div class="stock-icon">
-
-              <svg
-                viewBox="0 0 24 24"
-                aria-hidden="true"
+              <span
+                class="stock-badge"
+                [class.critical]="item.status === 'OUT_OF_STOCK'"
+                [class.warning]="item.status !== 'OUT_OF_STOCK'"
               >
-
-                <rect
-                  x="3"
-                  y="7"
-                  width="18"
-                  height="10"
-                  rx="2"
-                ></rect>
-
-                <path d="M7 11h.01"></path>
-                <path d="M11 11h.01"></path>
-                <path d="M15 11h.01"></path>
-
-              </svg>
-
-            </div>
-
-
-            <div>
-
-              <strong>
-                Stock Monitoring
-              </strong>
-
-              <span>
-                Live inventory monitoring
+                {{ item.status === 'OUT_OF_STOCK' ? 'Out of stock' : 'Low stock' }}
               </span>
-
-            </div>
-
-          </div>
-
-
-          <strong class="stock-warning">
-
-            {{ lowStockProducts | number }}
-
-          </strong>
-
-
-          <span class="stock-badge warning">
-
-            Alerts
-
-          </span>
-
+            </a>
+          }
         </div>
-
-
-
-        <div class="stock-row">
-
-          <div class="stock-product">
-
-            <div class="stock-icon">
-
-              <svg
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-
-                <rect
-                  x="7"
-                  y="4"
-                  width="10"
-                  height="16"
-                  rx="2"
-                ></rect>
-
-                <path d="M10 7h4"></path>
-                <path d="M10 17h4"></path>
-
-              </svg>
-
-            </div>
-
-
-            <div>
-
-              <strong>
-                Total Products
-              </strong>
-
-              <span>
-                Products currently recorded
-              </span>
-
-            </div>
-
-          </div>
-
-
-          <strong>
-            {{ totalProducts | number }}
-          </strong>
-
-
-          <span class="stock-badge delivered">
-            Recorded
-          </span>
-
-        </div>
-
-
-
-        <div class="stock-row">
-
-          <div class="stock-product">
-
-            <div class="stock-icon">
-
-              <svg
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-
-                <rect
-                  x="4"
-                  y="6"
-                  width="16"
-                  height="10"
-                  rx="1"
-                ></rect>
-
-                <path d="M7 20h10"></path>
-                <path d="M9 16v4"></path>
-                <path d="M15 16v4"></path>
-
-              </svg>
-
-            </div>
-
-
-            <div>
-
-              <strong>
-                Stock Units
-              </strong>
-
-              <span>
-                Total stock quantity
-              </span>
-
-            </div>
-
-          </div>
-
-
-          <strong>
-
-            <ng-container *ngIf="!loading; else stockUnavailable">
-              {{ totalStockUnits === null ? '—' : (totalStockUnits | number) }}
-            </ng-container>
-
-            <ng-template #stockUnavailable>
-              —
-            </ng-template>
-
-          </strong>
-
-
-          <span class="stock-badge">
-            {{ totalStockUnits === null && !loading ? 'Unavailable' : 'Inventory' }}
-
-          </span>
-
-        </div>
-
-
-      </div>
-
+      }
     </div>
 
   </section>

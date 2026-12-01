@@ -42,4 +42,15 @@ describe('ThemeService', () => {
       '/mydistro-mark.jpg'
     );
   });
+
+  it('adds theme-switching class briefly and emits on isDark$', () => {
+    const emitted: boolean[] = [];
+    const sub = themeService.isDark$.subscribe(value => emitted.push(value));
+
+    themeService.toggleTheme();
+
+    expect(document.documentElement.classList.contains('theme-switching')).toBe(true);
+    expect(emitted).toEqual([true, false]);
+    sub.unsubscribe();
+  });
 });

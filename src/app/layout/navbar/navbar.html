@@ -3,6 +3,22 @@
   <!-- Page Heading -->
   <div class="page-heading">
 
+    <button
+      class="icon-button menu-toggle-button"
+      type="button"
+      aria-controls="primary-sidebar"
+      [attr.aria-expanded]="sidebarOpen"
+      [attr.aria-label]="sidebarOpen ? 'Close navigation menu' : 'Open navigation menu'"
+      [title]="sidebarOpen ? 'Close navigation menu' : 'Open navigation menu'"
+      (click)="toggleSidebar.emit()"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 6h16"></path>
+        <path d="M4 12h16"></path>
+        <path d="M4 18h16"></path>
+      </svg>
+    </button>
+
     <div class="heading-icon">
       <img class="theme-logo theme-logo--light" src="/mydistro-mark.jpg" alt="" />
       <img class="theme-logo theme-logo--dark" src="/mydistro-mark.jpg" alt="" />

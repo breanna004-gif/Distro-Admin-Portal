@@ -107,6 +107,13 @@
   stroke-linejoin: round;
 }
 
+.menu-toggle-button {
+  flex: 0 0 auto;
+  border-color: var(--border);
+  background: var(--soft-background);
+  color: var(--text-primary);
+}
+
 /* =========================================================
    NOTIFICATIONS
    ========================================================= */

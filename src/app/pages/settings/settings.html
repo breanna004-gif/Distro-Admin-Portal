@@ -2,20 +2,27 @@
 
   <!-- Page Header -->
   <div class="page-header">
-
     <div>
-      <h1>Settings</h1>
-
+      <span class="eyebrow">SYSTEM PREFERENCES</span>
+      <div class="title-row">
+        <h1>Settings</h1>
+        @if (hasUnsavedChanges) {
+          <span class="dirty-pill">Unsaved changes</span>
+        }
+      </div>
       <p>
-        Manage system configuration and platform preferences
+        Configure platform defaults, appearance, stock alerts, notifications, and account preferences.
+        @if (lastUpdatedAt) {
+          <span class="updated-meta"> · Last saved {{ lastUpdatedAt | date:'medium' }}</span>
+        }
       </p>
     </div>
 
     <div class="header-actions">
-
       <button
         class="secondary-button"
         type="button"
+        [disabled]="isSaving || isLoading || !hasUnsavedChanges"
         (click)="resetSettings()"
       >
         Reset
@@ -24,281 +31,342 @@
       <button
         class="primary-button"
         type="button"
+        [disabled]="isSaving || isLoading"
         (click)="saveSettings()"
       >
-        Save Changes
+        {{ isSaving ? 'Saving…' : 'Save Changes' }}
       </button>
+    </div>
+  </div>
+
+  <!-- Feedback Banners -->
+  @if (loadError) {
+    <div class="settings-banner warning" role="status">
+      <div>
+        <strong>Settings sync notice</strong>
+        <p>{{ loadError }}</p>
+      </div>
+      <button type="button" (click)="loadSettings()">Retry</button>
+    </div>
+  }
+
+  @if (saveError) {
+    <div class="settings-banner error" role="alert">
+      <div>
+        <strong>Unable to save changes</strong>
+        <p>{{ saveError }}</p>
+      </div>
+    </div>
+  }
+
+  @if (saveSuccess) {
+    <div class="settings-banner success" role="status">
+      <div>
+        <strong>Saved</strong>
+        <p>{{ saveSuccess }}</p>
+      </div>
+    </div>
+  }
+
+  <div class="settings-layout">
+
+    <!-- Left Navigation -->
+    <nav class="settings-nav" aria-label="Settings sections">
+      <button
+        type="button"
+        [class.active]="activeSection === 'ALL'"
+        (click)="setSection('ALL')"
+      >
+        All Settings
+      </button>
+      <button
+        type="button"
+        [class.active]="activeSection === 'GENERAL'"
+        (click)="setSection('GENERAL')"
+      >
+        General &amp; Locale
+      </button>
+      <button
+        type="button"
+        [class.active]="activeSection === 'APPEARANCE'"
+        (click)="setSection('APPEARANCE')"
+      >
+        Appearance
+      </button>
+      <button
+        type="button"
+        [class.active]="activeSection === 'INVENTORY'"
+        (click)="setSection('INVENTORY')"
+      >
+        Inventory Alerts
+      </button>
+      <button
+        type="button"
+        [class.active]="activeSection === 'NOTIFICATIONS'"
+        (click)="setSection('NOTIFICATIONS')"
+      >
+        Notifications
+      </button>
+      <button
+        type="button"
+        [class.active]="activeSection === 'ACCOUNT'"
+        (click)="setSection('ACCOUNT')"
+      >
+        Account &amp; Security
+      </button>
+    </nav>
+
+    <!-- Main Settings Content -->
+    <div class="settings-content">
+
+      <!-- General Settings -->
+      @if (activeSection === 'ALL' || activeSection === 'GENERAL') {
+        <section class="settings-section">
+          <div class="section-header">
+            <div>
+              <h2>General &amp; Localization</h2>
+              <p>Configure branding, currency formatting, and regional time across the portal.</p>
+            </div>
+          </div>
+
+          <div class="settings-grid">
+            <div class="form-group">
+              <label for="platformName">Platform Name</label>
+              <input
+                id="platformName"
+                type="text"
+                [(ngModel)]="platformName"
+                placeholder="Enter platform name"
+                [disabled]="isLoading || isSaving"
+              />
+              @if (validationErrors.platformName) {
+                <span class="field-error">{{ validationErrors.platformName }}</span>
+              } @else {
+                <span class="help-text">
+                  Displayed throughout the administration portal and reports.
+                </span>
+              }
+            </div>
+
+            <div class="form-group">
+              <label for="currency">Default Currency</label>
+              <select
+                id="currency"
+                [(ngModel)]="currency"
+                [disabled]="isLoading || isSaving"
+              >
+                <option value="KES">KES - Kenyan Shilling</option>
+                <option value="USD">USD - US Dollar</option>
+                <option value="EUR">EUR - Euro</option>
+                <option value="GBP">GBP - British Pound</option>
+              </select>
+              @if (validationErrors.currency) {
+                <span class="field-error">{{ validationErrors.currency }}</span>
+              } @else {
+                <span class="help-text">
+                  Format preview: <strong>{{ formattedCurrencyPreview }}</strong>
+                </span>
+              }
+            </div>
+
+            <div class="form-group">
+              <label for="timezone">Timezone</label>
+              <select
+                id="timezone"
+                [(ngModel)]="timezone"
+                [disabled]="isLoading || isSaving"
+              >
+                <option value="Africa/Nairobi">Africa/Nairobi (EAT)</option>
+                <option value="Africa/Cairo">Africa/Cairo (EET)</option>
+                <option value="Europe/London">Europe/London (GMT/BST)</option>
+                <option value="Europe/Berlin">Europe/Berlin (CET)</option>
+                <option value="America/New_York">America/New_York (EST)</option>
+              </select>
+              <span class="help-text">
+                Local time preview: <strong>{{ formattedTimePreview }}</strong>
+              </span>
+            </div>
+          </div>
+        </section>
+      }
+
+      <!-- Appearance -->
+      @if (activeSection === 'ALL' || activeSection === 'APPEARANCE') {
+        <section class="settings-section">
+          <div class="section-header">
+            <div>
+              <h2>Appearance</h2>
+              <p>Choose your preferred portal theme. Changes apply immediately on this device.</p>
+            </div>
+          </div>
+
+          <div class="theme-picker-grid">
+            <button
+              type="button"
+              class="theme-card"
+              [class.selected]="!isDarkMode"
+              (click)="setTheme('light')"
+            >
+              <div class="theme-swatch light-swatch" aria-hidden="true">
+                <span></span>
+                <span></span>
+              </div>
+              <div>
+                <strong>Light Mode</strong>
+                <span>Bright surfaces for well-lit environments</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              class="theme-card"
+              [class.selected]="isDarkMode"
+              (click)="setTheme('dark')"
+            >
+              <div class="theme-swatch dark-swatch" aria-hidden="true">
+                <span></span>
+                <span></span>
+              </div>
+              <div>
+                <strong>Dark Mode</strong>
+                <span>High-contrast dark blue platform theme</span>
+              </div>
+            </button>
+          </div>
+        </section>
+      }
+
+      <!-- Inventory Settings -->
+      @if (activeSection === 'ALL' || activeSection === 'INVENTORY') {
+        <section class="settings-section">
+          <div class="section-header">
+            <div>
+              <h2>Inventory &amp; Alert Thresholds</h2>
+              <p>Control when stock levels trigger low-stock warnings across the dashboard and reports.</p>
+            </div>
+          </div>
+
+          <div class="settings-grid">
+            <div class="form-group">
+              <label for="lowStockThreshold">Default Low Stock Threshold</label>
+              <input
+                id="lowStockThreshold"
+                type="number"
+                min="0"
+                step="1"
+                [(ngModel)]="lowStockThreshold"
+                [disabled]="isLoading || isSaving"
+              />
+              @if (validationErrors.lowStockThreshold) {
+                <span class="field-error">{{ validationErrors.lowStockThreshold }}</span>
+              } @else {
+                <span class="help-text">
+                  Products at or below this quantity will be flagged as low stock.
+                </span>
+              }
+            </div>
+          </div>
+        </section>
+      }
+
+      <!-- Notification Settings -->
+      @if (activeSection === 'ALL' || activeSection === 'NOTIFICATIONS') {
+        <section class="settings-section">
+          <div class="section-header">
+            <div>
+              <h2>Notification Preferences</h2>
+              <p>Control which system notifications are enabled for platform operations.</p>
+            </div>
+          </div>
+
+          <div class="notification-settings">
+            <div class="setting-row">
+              <div class="setting-info">
+                <strong>Email Notifications</strong>
+                <span>Receive important order, approval, and low-stock alerts via email.</span>
+              </div>
+
+              <label class="toggle">
+                <input
+                  type="checkbox"
+                  [(ngModel)]="emailNotifications"
+                  [disabled]="isLoading || isSaving"
+                />
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <strong>In-Portal System Notifications</strong>
+                <span>Display live notification badges and alerts inside the admin portal.</span>
+              </div>
+
+              <label class="toggle">
+                <input
+                  type="checkbox"
+                  [(ngModel)]="systemNotifications"
+                  [disabled]="isLoading || isSaving"
+                />
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+          </div>
+        </section>
+      }
+
+      <!-- Account & Security -->
+      @if (activeSection === 'ALL' || activeSection === 'ACCOUNT') {
+        <section class="settings-section">
+          <div class="section-header">
+            <div>
+              <h2>Account &amp; Security</h2>
+              <p>Review your active administrator profile, verification status, and session.</p>
+            </div>
+          </div>
+
+          <div class="account-grid">
+            <div class="account-item">
+              <span>Account Name</span>
+              <strong>{{ currentUser?.name || 'Administrator' }}</strong>
+            </div>
+            <div class="account-item">
+              <span>Email</span>
+              <strong>{{ currentUser?.email || 'Not available' }}</strong>
+            </div>
+            <div class="account-item">
+              <span>Role</span>
+              <strong>{{ currentUser?.role || 'SUPER_ADMIN' }}</strong>
+            </div>
+            <div class="account-item">
+              <span>Organization</span>
+              <strong>{{ currentUser?.organizationName || 'Platform Administration' }}</strong>
+            </div>
+          </div>
+
+          <div class="security-card">
+            <div class="security-badges">
+              <span class="status-badge" [class.verified]="currentUser?.emailVerified">
+                {{ currentUser?.emailVerified ? 'Email Verified' : 'Email Unverified' }}
+              </span>
+              <span class="status-badge" [class.verified]="currentUser?.phoneVerified">
+                {{ currentUser?.phoneVerified ? 'Phone Verified' : 'Phone Unverified' }}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              class="danger-outline-button"
+              (click)="signOut()"
+            >
+              Sign Out
+            </button>
+          </div>
+        </section>
+      }
 
     </div>
 
   </div>
-
-
-  <!-- General Settings -->
-  <section class="settings-section">
-
-    <div class="section-header">
-
-      <div>
-        <h2>General Settings</h2>
-
-        <p>
-          Configure the basic information used across the platform.
-        </p>
-      </div>
-
-    </div>
-
-
-    <div class="settings-grid">
-
-      <div class="form-group">
-
-        <label for="platformName">
-          Platform Name
-        </label>
-
-        <input
-          id="platformName"
-          type="text"
-          [(ngModel)]="platformName"
-          placeholder="Enter platform name"
-        />
-
-        <span class="help-text">
-          The name displayed throughout the administration portal.
-        </span>
-
-      </div>
-
-
-      <div class="form-group">
-
-        <label for="currency">
-          Default Currency
-        </label>
-
-        <select
-          id="currency"
-          [(ngModel)]="currency"
-        >
-          <option value="KES">
-            KES - Kenyan Shilling
-          </option>
-
-          <option value="USD">
-            USD - US Dollar
-          </option>
-
-          <option value="EUR">
-            EUR - Euro
-          </option>
-
-          <option value="GBP">
-            GBP - British Pound
-          </option>
-        </select>
-
-      </div>
-
-
-      <div class="form-group">
-
-        <label for="timezone">
-          Timezone
-        </label>
-
-        <select
-          id="timezone"
-          [(ngModel)]="timezone"
-        >
-          <option value="Africa/Nairobi">
-            Africa/Nairobi
-          </option>
-
-          <option value="Africa/Cairo">
-            Africa/Cairo
-          </option>
-
-          <option value="Europe/London">
-            Europe/London
-          </option>
-
-          <option value="Europe/Berlin">
-            Europe/Berlin
-          </option>
-
-          <option value="America/New_York">
-            America/New_York
-          </option>
-        </select>
-
-      </div>
-
-    </div>
-
-  </section>
-
-
-  <!-- Inventory Settings -->
-  <section class="settings-section">
-
-    <div class="section-header">
-
-      <div>
-        <h2>Inventory Settings</h2>
-
-        <p>
-          Configure inventory monitoring and stock alerts.
-        </p>
-      </div>
-
-    </div>
-
-
-    <div class="settings-grid">
-
-      <div class="form-group">
-
-        <label for="lowStockThreshold">
-          Low Stock Threshold
-        </label>
-
-        <input
-          id="lowStockThreshold"
-          type="number"
-          min="0"
-          [(ngModel)]="lowStockThreshold"
-        />
-
-        <span class="help-text">
-          Products at or below this quantity will be flagged as low stock.
-        </span>
-
-      </div>
-
-    </div>
-
-  </section>
-
-
-  <!-- Notification Settings -->
-  <section class="settings-section">
-
-    <div class="section-header">
-
-      <div>
-        <h2>Notification Settings</h2>
-
-        <p>
-          Control which system notifications are enabled.
-        </p>
-      </div>
-
-    </div>
-
-
-    <div class="notification-settings">
-
-      <!-- Email Notifications -->
-      <div class="setting-row">
-
-        <div class="setting-info">
-
-          <strong>
-            Email Notifications
-          </strong>
-
-          <span>
-            Receive important system alerts and updates through email.
-          </span>
-
-        </div>
-
-        <label class="toggle">
-
-          <input
-            type="checkbox"
-            [(ngModel)]="emailNotifications"
-          />
-
-          <span class="toggle-slider"></span>
-
-        </label>
-
-      </div>
-
-
-      <!-- System Notifications -->
-      <div class="setting-row">
-
-        <div class="setting-info">
-
-          <strong>
-            System Notifications
-          </strong>
-
-          <span>
-            Display notifications and alerts inside the admin portal.
-          </span>
-
-        </div>
-
-        <label class="toggle">
-
-          <input
-            type="checkbox"
-            [(ngModel)]="systemNotifications"
-          />
-
-          <span class="toggle-slider"></span>
-
-        </label>
-
-      </div>
-
-    </div>
-
-  </section>
-
-
-  <!-- Security -->
-  <section class="settings-section">
-
-    <div class="section-header">
-
-      <div>
-        <h2>Security</h2>
-
-        <p>
-          Manage administrative security preferences.
-        </p>
-      </div>
-
-    </div>
-
-
-    <div class="security-card">
-
-      <div>
-
-        <strong>
-          Administrator Authentication
-        </strong>
-
-        <p>
-          Authentication and access control are managed through the platform
-          authentication service.
-        </p>
-
-      </div>
-
-      <span class="status-badge">
-        Managed by system
-      </span>
-
-    </div>
-
-  </section>
 
 </div>

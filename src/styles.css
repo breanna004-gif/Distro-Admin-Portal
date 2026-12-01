@@ -195,8 +195,6 @@ html {
   background: var(--page-background);
 
   color-scheme: light;
-
-  transition: var(--theme-transition);
 }
 
 html[data-theme='dark'] {
@@ -225,22 +223,29 @@ body {
 
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-
-  transition: var(--theme-transition);
 }
 
-:where(body, body *) {
-  transition:
-    background-color 0.25s ease,
-    color 0.25s ease,
-    border-color 0.25s ease,
-    box-shadow 0.25s ease,
-    fill 0.25s ease,
-    stroke 0.25s ease;
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition-property:
+    background-color,
+    color,
+    border-color,
+    box-shadow,
+    fill,
+    stroke !important;
+  transition-duration: 240ms !important;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+  transition-delay: 0ms !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :where(body, body *) {
+  html.theme-switching,
+  html.theme-switching *,
+  html.theme-switching *::before,
+  html.theme-switching *::after {
     transition-duration: 0.01ms !important;
   }
 }
@@ -320,22 +325,22 @@ button {
 body.dark-mode input,
 body.dark-mode select,
 body.dark-mode textarea {
-  background: #162238;
+  background: var(--soft-background);
 
-  color: #f8fafc;
+  color: var(--text-primary);
 
-  border-color: #33445c;
+  border-color: var(--border);
 }
 
 body.dark-mode input::placeholder,
 body.dark-mode textarea::placeholder {
-  color: #718096;
+  color: var(--text-muted);
 }
 
 body.dark-mode input:focus,
 body.dark-mode select:focus,
 body.dark-mode textarea:focus {
-  border-color: #3b82f6;
+  border-color: var(--primary);
 
   outline: none;
 
@@ -372,25 +377,25 @@ body.dark-mode .settings-section {
    ========================================================= */
 
 body.dark-mode table {
-  color: #e2e8f0;
+  color: var(--text-primary);
 }
 
 body.dark-mode th {
-  background: #1a273b;
+  background: var(--soft-background);
 
-  color: #a8b5c8;
+  color: var(--text-secondary);
 
   border-color: var(--border);
 }
 
 body.dark-mode td {
-  color: #cbd5e1;
+  color: var(--text-secondary);
 
   border-color: var(--border);
 }
 
 body.dark-mode tr:hover td {
-  background: #162238;
+  background: var(--hover-background);
 }
 
 
