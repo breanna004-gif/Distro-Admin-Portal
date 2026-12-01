@@ -304,13 +304,13 @@
                   <div class="order-cell">
 
                     <div class="order-avatar">
-                      {{ order.id.substring(4, 5) }}
+                      {{ (order.orderNumber || order.id).charAt(0) }}
                     </div>
 
                     <div class="order-details">
 
                       <strong>
-                        {{ order.id }}
+                        {{ order.orderNumber || order.id }}
                       </strong>
 
                       <span>
@@ -334,7 +334,7 @@
                       {{ order.customerName }}
                     </strong>
 
-                    <span>
+                    <span class="customer-email">
                       {{ order.customerEmail || 'No email' }}
                     </span>
 
@@ -356,9 +356,41 @@
 
                 <td>
 
-                  <span class="item-count">
-                    {{ order.itemCount }}
-                  </span>
+                  <div class="purchased-items">
+
+                    @for (item of previewItems(order); track item.id) {
+
+                      @if (imageSrc(item.imageUrl); as src) {
+
+                        <img
+                          class="product-thumb"
+                          [src]="src"
+                          [alt]="item.productName"
+                          [title]="item.productName + ' × ' + item.quantity"
+                        />
+
+                      } @else {
+
+                        <span
+                          class="product-thumb placeholder"
+                          [title]="item.productName + ' × ' + item.quantity"
+                        >
+                          {{ item.productName.charAt(0) }}
+                        </span>
+
+                      }
+
+                    }
+
+                    @if (extraItemCount(order) > 0) {
+                      <span class="extra-items">+{{ extraItemCount(order) }}</span>
+                    }
+
+                    @if (!order.items?.length) {
+                      <span class="item-count">0</span>
+                    }
+
+                  </div>
 
                 </td>
 
@@ -382,7 +414,7 @@
                     class="status-badge"
                     [ngClass]="getStatusClass(order.status)"
                   >
-                    {{ order.status.replace('_', ' ') }}
+                    {{ formatStatus(order.status) }}
                   </span>
 
                 </td>
@@ -396,7 +428,7 @@
                     class="payment-badge"
                     [ngClass]="getPaymentStatusClass(order.paymentStatus)"
                   >
-                    {{ order.paymentStatus.replace('_', ' ') }}
+                    {{ formatPaymentStatus(order.paymentStatus) }}
                   </span>
 
                 </td>
@@ -407,7 +439,7 @@
                 <td>
 
                   <span class="order-date">
-                    {{ order.orderDate }}
+                    {{ order.orderDate ? (order.orderDate | date:'d MMM y, h:mm a') : '—' }}
                   </span>
 
                 </td>
@@ -580,18 +612,22 @@
           <div>
 
             <h4>
-              {{ selectedOrder.id }}
+              {{ selectedOrder.orderNumber || selectedOrder.id }}
             </h4>
 
             <p>
               {{ selectedOrder.customerName }}
             </p>
 
+            <p class="customer-email">
+              {{ selectedOrder.customerEmail || 'No email' }}
+            </p>
+
             <span
               class="status-badge"
               [ngClass]="getStatusClass(selectedOrder.status)"
             >
-              {{ selectedOrder.status.replace('_', ' ') }}
+              {{ formatStatus(selectedOrder.status) }}
             </span>
 
           </div>
@@ -636,10 +672,69 @@
             </span>
 
             <strong>
-              {{ selectedOrder.paymentStatus }}
+              {{ formatPaymentStatus(selectedOrder.paymentStatus) }}
             </strong>
 
           </div>
+
+        </div>
+
+
+        <div class="details-section">
+
+          <h4>
+            Purchased items
+          </h4>
+
+          @if (selectedOrder.items?.length) {
+
+            <div class="purchased-list">
+
+              @for (item of selectedOrder.items; track item.id) {
+
+                <div class="purchased-row">
+
+                  @if (imageSrc(item.imageUrl); as src) {
+
+                    <img
+                      class="product-thumb large"
+                      [src]="src"
+                      [alt]="item.productName"
+                    />
+
+                  } @else {
+
+                    <span class="product-thumb large placeholder">
+                      {{ item.productName.charAt(0) }}
+                    </span>
+
+                  }
+
+                  <div>
+
+                    <strong>{{ item.productName }}</strong>
+
+                    <span>
+                      Qty {{ item.quantity }} · KES {{ item.unitPrice | number }}
+                    </span>
+
+                  </div>
+
+                  <strong class="line-total">
+                    KES {{ item.lineTotal | number }}
+                  </strong>
+
+                </div>
+
+              }
+
+            </div>
+
+          } @else {
+
+            <p class="empty-items">No items on this order.</p>
+
+          }
 
         </div>
 
@@ -675,7 +770,7 @@
               </span>
 
               <strong>
-                {{ selectedOrder.customerEmail || 'Not provided' }}
+                {{ selectedOrder.customerEmail || 'No email' }}
               </strong>
 
             </div>
@@ -727,7 +822,7 @@
               </span>
 
               <strong>
-                {{ selectedOrder.deliveryStatus.replace('_', ' ') }}
+                {{ formatStatus(selectedOrder.deliveryStatus) }}
               </strong>
 
             </div>
@@ -740,7 +835,7 @@
               </span>
 
               <strong>
-                {{ selectedOrder.paymentStatus }}
+                {{ formatPaymentStatus(selectedOrder.paymentStatus) }}
               </strong>
 
             </div>
@@ -753,7 +848,7 @@
               </span>
 
               <strong>
-                {{ selectedOrder.status.replace('_', ' ') }}
+                {{ formatStatus(selectedOrder.status) }}
               </strong>
 
             </div>
