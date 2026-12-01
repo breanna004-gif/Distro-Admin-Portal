@@ -27,6 +27,8 @@ describe('FinancialOperations', () => {
     retrySettlement: ReturnType<typeof vi.fn>;
     reassignSettlementBeneficiary: ReturnType<typeof vi.fn>;
     getJournals: ReturnType<typeof vi.fn>;
+    getOrderAmounts: ReturnType<typeof vi.fn>;
+    getCustomerWallet: ReturnType<typeof vi.fn>;
     getJournal: ReturnType<typeof vi.fn>;
     getDisputes: ReturnType<typeof vi.fn>;
     reviewDispute: ReturnType<typeof vi.fn>;
@@ -148,6 +150,8 @@ describe('FinancialOperations', () => {
       retrySettlement: vi.fn(() => of({ ...mockSettlement, status: 'PROCESSING' })),
       reassignSettlementBeneficiary: vi.fn(() => of(mockSettlement)),
       getJournals: vi.fn(() => of({ content: [mockJournal], totalElements: 1, totalPages: 1 })),
+      getOrderAmounts: vi.fn(() => of([])),
+      getCustomerWallet: vi.fn(() => of({ collected: 14, platformFee: 0.3, distributorPayable: 13.7, currency: 'KES' })),
       getJournal: vi.fn(() => of(mockJournal)),
       getDisputes: vi.fn(() => of([mockDispute])),
       reviewDispute: vi.fn(() => of({ ...mockDispute, status: 'RESOLVED' })),
