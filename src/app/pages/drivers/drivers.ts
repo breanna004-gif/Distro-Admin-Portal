@@ -9,6 +9,7 @@ import {
   DriverOnboardingStatus
 } from '../../models/driver.model';
 import { DriverManagementService } from '../../services/driver-management.service';
+import { MediaService } from '../../services/media.service';
 
 @Component({
   selector: 'app-drivers',
@@ -19,6 +20,10 @@ import { DriverManagementService } from '../../services/driver-management.servic
 })
 export class Drivers {
   private readonly driverService = inject(DriverManagementService);
+  private readonly media = inject(MediaService);
+  photoPreview = '';
+  photoError = '';
+  photoUploading = false;
 
   drivers: Driver[] = [];
   searchTerm = '';
@@ -46,8 +51,29 @@ export class Drivers {
       licenceNumber: '',
       licenceExpiry: '',
       nationalId: '',
-      notes: ''
+      notes: '',
+      photo: null as File | null
     };
+  }
+
+  onRegistrationPhoto(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    if (!file) {
+      this.form.photo = null;
+      return;
+    }
+    const invalid = this.media.validateImageFile(file);
+    if (invalid || file.type === 'image/gif') {
+      this.errorMessage = file.type === 'image/gif'
+        ? 'Select a PNG, JPEG, or WebP image up to 5 MB.'
+        : invalid ?? 'Select a PNG, JPEG, or WebP image up to 5 MB.';
+      this.form.photo = null;
+      return;
+    }
+    this.form.photo = file;
+    this.errorMessage = '';
   }
 
   refreshDrivers(): void {
@@ -122,11 +148,27 @@ export class Drivers {
       })
       .subscribe({
         next: createdDriver => {
-          this.refreshDrivers();
-          this.showRegistrationForm = false;
-          this.form = this.emptyForm();
-          this.onboardingResult = createdDriver;
-          this.successMessage = 'Driver registered successfully.';
+          const photo = this.form.photo;
+          const finish = (driver: Driver) => {
+            this.refreshDrivers();
+            this.showRegistrationForm = false;
+            this.form = this.emptyForm();
+            this.onboardingResult = driver;
+            this.successMessage = photo
+              ? 'Driver registered and photo saved.'
+              : 'Driver registered successfully.';
+          };
+          if (!photo) {
+            finish(createdDriver);
+            return;
+          }
+          this.driverService.uploadAvatar(createdDriver.id, photo).subscribe({
+            next: avatarUrl => finish({ ...createdDriver, avatarUrl: avatarUrl ?? undefined }),
+            error: error => {
+              finish(createdDriver);
+              this.errorMessage = this.getApiErrorMessage(error, 'The driver was registered, but the photo was not saved.');
+            }
+          });
         },
         error: error => {
           this.errorMessage = this.getApiErrorMessage(
@@ -199,6 +241,7 @@ export class Drivers {
         if (this.selectedDriver?.id === driver.id) {
           this.selectedDriver = details;
           this.loadingDriverDetails = false;
+          this.loadPhoto(details.avatarUrl);
         }
       },
       error: error => {
@@ -218,6 +261,46 @@ export class Drivers {
     this.selectedDriver = null;
     this.loadingDriverDetails = false;
     this.driverDetailsError = '';
+    this.photoPreview = '';
+    this.photoError = '';
+  }
+
+  onDriverPhoto(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    const driver = this.selectedDriver;
+    input.value = '';
+    if (!file || !driver) {
+      return;
+    }
+    const invalid = this.media.validateImageFile(file);
+    if (invalid || file.type === 'image/gif') {
+      this.photoError = 'Select a PNG, JPEG, or WebP image up to 5 MB.';
+      return;
+    }
+    this.photoUploading = true;
+    this.photoError = '';
+    this.driverService.uploadAvatar(driver.id, file).subscribe({
+      next: avatarUrl => {
+        this.photoUploading = false;
+        this.selectedDriver = { ...driver, avatarUrl: avatarUrl ?? driver.avatarUrl };
+        this.loadPhoto(avatarUrl);
+        this.successMessage = 'Driver photo saved.';
+      },
+      error: error => {
+        this.photoUploading = false;
+        this.photoError = this.getApiErrorMessage(error, 'The photo could not be saved.');
+      }
+    });
+  }
+
+  private loadPhoto(path?: string | null): void {
+    if (path) {
+      this.media.invalidate(path);
+    }
+    this.media.resolveImageUrl(path).subscribe(url => {
+      this.photoPreview = url;
+    });
   }
 
   approveDriver(driver: Driver): void {
