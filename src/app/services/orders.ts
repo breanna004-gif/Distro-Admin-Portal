@@ -169,11 +169,52 @@ export class OrdersService {
 
   getOrderStats(): Observable<OrderStatsResponse> {
 
-    return this.http.get<OrderStatsResponse>(
+    return this.http.get<Record<string, unknown>>(
       `${this.apiUrl}/stats`,
       {
         headers: this.getHeaders()
       }
+    ).pipe(
+      map(raw => {
+        const record = (raw && typeof raw['data'] === 'object' && raw['data'] !== null
+          ? raw['data']
+          : raw) as Record<string, unknown>;
+
+        const totalOrders = Number(
+          record?.['totalOrders'] ??
+          record?.['total'] ??
+          record?.['orderCount'] ??
+          record?.['count'] ??
+          0
+        ) || 0;
+        const pendingOrders = Number(
+          record?.['pendingOrders'] ??
+          record?.['pending'] ??
+          record?.['pendingOrderCount'] ??
+          0
+        ) || 0;
+        const activeOrders = Number(
+          record?.['activeOrders'] ??
+          record?.['active'] ??
+          record?.['activeOrderCount'] ??
+          Math.max(0, totalOrders - pendingOrders)
+        ) || 0;
+        const totalOrderValue = Number(
+          record?.['totalOrderValue'] ??
+          record?.['totalValue'] ??
+          record?.['totalRevenue'] ??
+          record?.['revenue'] ??
+          record?.['amount'] ??
+          0
+        ) || 0;
+
+        return {
+          totalOrders,
+          activeOrders,
+          pendingOrders,
+          totalOrderValue
+        };
+      })
     );
   }
 

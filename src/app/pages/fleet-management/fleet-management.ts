@@ -1,8 +1,9 @@
 
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
+import { catchError, finalize, forkJoin, of, timeout } from 'rxjs';
 import { Driver } from '../../models/driver.model';
 import { Organization, OrganizationService } from '../../services/organization';
 import { DriverManagementService } from '../../services/driver-management.service';
@@ -24,16 +25,19 @@ import { ImagePicker } from '../../shared/components/image-picker/image-picker';
   templateUrl: './fleet-management.html',
   styleUrl: './fleet-management.css'
 })
-export class FleetManagement {
+export class FleetManagement implements OnInit {
   private readonly fleetService = inject(FleetManagementService);
   private readonly driverService = inject(DriverManagementService);
   private readonly organizationService = inject(OrganizationService);
   private readonly mediaService = inject(MediaService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   vehicles: Vehicle[] = [];
   drivers: Driver[] = [];
   organizations: Organization[] = [];
   searchTerm = '';
+  loading = false;
+  loadingResources = false;
   showForm = false;
   selectedVehicle: Vehicle | null = null;
   errorMessage = '';
@@ -48,10 +52,8 @@ export class FleetManagement {
   detailImageFile: File | null = null;
   uploadingVehicleImage = false;
 
-  constructor() {
+  ngOnInit(): void {
     this.refreshVehicles();
-    this.loadOrganizations();
-    this.loadDrivers();
   }
 
   private emptyForm() {
@@ -76,39 +78,83 @@ export class FleetManagement {
   }
 
   refreshVehicles(): void {
-    this.fleetService.getVehicles().subscribe({
-      next: vehicles => {
-        this.vehicles = vehicles;
-        this.enrichVehicles();
-      },
-      error: () => {
-        this.errorMessage = 'Unable to load vehicles. Please try again.';
-      }
-    });
+    this.loading = true;
+    this.fleetService
+      .getVehicles()
+      .pipe(
+        timeout({ first: 12000 }),
+        finalize(() => {
+          this.loading = false;
+          this.cdr.markForCheck();
+        })
+      )
+      .subscribe({
+        next: vehicles => {
+          this.vehicles = vehicles;
+          this.enrichVehicles();
+          this.cdr.markForCheck();
+
+          const needsEnrichment = vehicles.some(
+            vehicle =>
+              (!vehicle.ownerOrganizationName?.trim() && !!vehicle.ownerOrganizationId) ||
+              (!vehicle.assignedDriverName?.trim() && !!vehicle.assignedDriverId)
+          );
+          if (needsEnrichment && (!this.organizations.length || !this.drivers.length)) {
+            this.loadResources();
+          }
+        },
+        error: error => {
+          this.errorMessage =
+            error?.name === 'TimeoutError'
+              ? 'Loading vehicles took too long. Please try again.'
+              : 'Unable to load vehicles. Please try again.';
+          this.cdr.markForCheck();
+        }
+      });
   }
 
-  private loadOrganizations(): void {
-    this.organizationService.getBusinessOrganizations().subscribe({
-      next: organizations => {
-        this.organizations = organizations;
-        this.enrichVehicles();
-      },
-      error: () => {
-        this.errorMessage = 'Unable to load organizations. Please try again.';
-      }
-    });
-  }
+  private loadResources(): void {
+    if (this.loadingResources) {
+      return;
+    }
+    this.loadingResources = true;
+    const failed: string[] = [];
 
-  private loadDrivers(): void {
-    this.driverService.getDrivers().subscribe({
-      next: drivers => {
-        this.drivers = drivers;
+    forkJoin({
+      organizations: this.organizationService.getBusinessOrganizations().pipe(
+        timeout({ first: 12000 }),
+        catchError(() => {
+          failed.push('organizations');
+          return of<Organization[]>([]);
+        })
+      ),
+      drivers: this.driverService.getDrivers().pipe(
+        timeout({ first: 12000 }),
+        catchError(() => {
+          failed.push('drivers');
+          return of<Driver[]>([]);
+        })
+      )
+    })
+      .pipe(
+        finalize(() => {
+          this.loadingResources = false;
+          this.cdr.markForCheck();
+        })
+      )
+      .subscribe(({ organizations, drivers }) => {
+        if (organizations.length) {
+          this.organizations = organizations;
+        }
+        if (drivers.length) {
+          this.drivers = drivers;
+        }
         this.enrichVehicles();
-      },
-      error: () => {
-        this.errorMessage = 'Unable to load drivers. Please try again.';
-      }
-    });
+        if (failed.length > 0 && !this.errorMessage) {
+          this.errorMessage = `Unable to load ${failed.join(' and ')}. Please try again.`;
+        }
+        this.cdr.markForCheck();
+      });
   }
 
   get distributorOrganizations(): Organization[] {
@@ -162,6 +208,9 @@ export class FleetManagement {
     this.selectedImageFile = null;
     this.form = this.emptyForm();
     this.showForm = true;
+    if (!this.organizations.length || !this.drivers.length) {
+      this.loadResources();
+    }
   }
 
   closeForm(): void {
@@ -258,6 +307,7 @@ export class FleetManagement {
             error,
             'Unable to register vehicle.'
           );
+          this.cdr.markForCheck();
         }
       });
   }
@@ -268,6 +318,7 @@ export class FleetManagement {
     this.selectedImageFile = null;
     this.form = this.emptyForm();
     this.successMessage = message;
+    this.cdr.markForCheck();
   }
 
   viewVehicle(vehicle: Vehicle): void {
@@ -308,6 +359,7 @@ export class FleetManagement {
         this.detailImageFile = null;
         this.uploadingVehicleImage = false;
         this.successMessage = `${vehicle.registrationNumber} photo saved.`;
+        this.cdr.markForCheck();
       },
       error: error => {
         this.uploadingVehicleImage = false;
@@ -315,6 +367,7 @@ export class FleetManagement {
           error,
           'Unable to upload vehicle photo.'
         );
+        this.cdr.markForCheck();
       }
     });
   }
@@ -344,12 +397,14 @@ export class FleetManagement {
         this.volumeDraft = saved.cargoVolumeM3;
         this.successMessage = `${saved.registrationNumber} cargo volume saved.`;
         this.errorMessage = '';
+        this.cdr.markForCheck();
       },
       error: error => {
         this.errorMessage = this.getApiErrorMessage(
           error,
           'Unable to save the cargo volume.'
         );
+        this.cdr.markForCheck();
       }
     });
   }
@@ -366,12 +421,14 @@ export class FleetManagement {
         this.selectedVehicle = updated;
         this.successMessage = `${vehicle.registrationNumber} updated to ${this.statusLabel(status)}.`;
         this.errorMessage = '';
+        this.cdr.markForCheck();
       },
       error: error => {
         this.errorMessage = this.getApiErrorMessage(
           error,
           'Unable to update this vehicle.'
         );
+        this.cdr.markForCheck();
       }
     });
   }

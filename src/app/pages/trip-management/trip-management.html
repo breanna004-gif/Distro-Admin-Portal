@@ -172,8 +172,14 @@
 
     <ng-template #emptyTrips>
       <div class="empty-state">
-        <h3>No trips found</h3>
-        <p>Try changing your search or status filter, or create a trip.</p>
+        <ng-container *ngIf="loading; else noTrips">
+          <h3>Loading trips...</h3>
+          <p>Fetching trip register from the server.</p>
+        </ng-container>
+        <ng-template #noTrips>
+          <h3>No trips found</h3>
+          <p>Try changing your search or status filter, or create a trip.</p>
+        </ng-template>
       </div>
     </ng-template>
   </section>

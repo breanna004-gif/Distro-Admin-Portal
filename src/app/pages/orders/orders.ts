@@ -107,6 +107,8 @@ export class Orders implements OnInit, OnDestroy {
 
   totalOrderValue = 0;
 
+  private statsLoaded = false;
+
   // ==========================================
   // UI STATE
   // ==========================================
@@ -185,6 +187,10 @@ export class Orders implements OnInit, OnDestroy {
           this.totalPages =
             response.totalPages ?? 1;
 
+          if (!this.statsLoaded || this.totalOrders === 0) {
+            this.applyOrderFallbackStats();
+          }
+
           this.loading = false;
           this.loadItemImages(this.orders);
           this.changeDetectorRef.markForCheck();
@@ -241,18 +247,21 @@ export class Orders implements OnInit, OnDestroy {
       .subscribe({
 
         next: (stats: OrderStatsResponse) => {
+          const total = Number(stats.totalOrders ?? 0);
+          const active = Number(stats.activeOrders ?? 0);
+          const pending = Number(stats.pendingOrders ?? 0);
+          const value = Number(stats.totalOrderValue ?? 0);
 
-          this.totalOrders =
-            stats.totalOrders ?? 0;
+          if (total > 0 || (this.totalElements === 0 && this.orders.length === 0)) {
+            this.statsLoaded = true;
+            this.totalOrders = total;
+            this.activeOrders = active;
+            this.pendingOrders = pending;
+            this.totalOrderValue = value;
+          } else {
+            this.applyOrderFallbackStats();
+          }
 
-          this.activeOrders =
-            stats.activeOrders ?? 0;
-
-          this.pendingOrders =
-            stats.pendingOrders ?? 0;
-
-          this.totalOrderValue =
-            Number(stats.totalOrderValue ?? 0);
           this.changeDetectorRef.markForCheck();
 
         },
@@ -264,19 +273,32 @@ export class Orders implements OnInit, OnDestroy {
             error
           );
 
-          this.totalOrders = 0;
-
-          this.activeOrders = 0;
-
-          this.pendingOrders = 0;
-
-          this.totalOrderValue = 0;
+          this.statsLoaded = false;
+          this.applyOrderFallbackStats();
           this.changeDetectorRef.markForCheck();
 
         }
 
       });
 
+  }
+
+  private applyOrderFallbackStats(): void {
+    this.totalOrders = Math.max(this.totalElements, this.orders.length);
+    this.pendingOrders = this.orders.filter(
+      order => order.status === 'PENDING'
+    ).length;
+    this.activeOrders = this.orders.filter(
+      order =>
+        order.status !== 'DELIVERED' &&
+        order.status !== 'CANCELLED' &&
+        order.status !== 'FAILED' &&
+        order.status !== 'REFUNDED'
+    ).length;
+    this.totalOrderValue = this.orders.reduce(
+      (sum, order) => sum + Number(order.totalAmount ?? 0),
+      0
+    );
   }
 
   // ==========================================

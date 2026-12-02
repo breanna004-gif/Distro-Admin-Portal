@@ -55,7 +55,7 @@
       </span>
 
       <strong>
-        {{ totalOrders }}
+        {{ totalOrders | number }}
       </strong>
 
       <span class="stat-note">
@@ -84,9 +84,7 @@
       </span>
 
       <strong>
-        {{
-          totalOrders - pendingOrders
-        }}
+        {{ activeOrders | number }}
       </strong>
 
       <span class="stat-note">
@@ -115,9 +113,7 @@
       </span>
 
       <strong>
-        {{
-          totalOrders - (totalOrders - pendingOrders)
-        }}
+        {{ pendingOrders | number }}
       </strong>
 
       <span class="stat-note">

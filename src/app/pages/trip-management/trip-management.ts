@@ -1,7 +1,8 @@
 
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { catchError, finalize, forkJoin, of, timeout } from 'rxjs';
 
 import { Trip, TripStatus, StopStatus } from '../../models/trip.model';
 import { Vehicle } from '../../models/vehicle.model';
@@ -29,6 +30,8 @@ export class TripManagement implements OnInit {
   shipments: Shipment[] = [];
 
   searchTerm = '';
+  loading = false;
+  loadingResources = false;
   selectedTrip: Trip | null = null;
   showCreateForm = false;
   feedbackMessage = '';
@@ -43,6 +46,8 @@ export class TripManagement implements OnInit {
     distanceKm: 0,
     notes: ''
   };
+
+  private readonly cdr = inject(ChangeDetectorRef);
 
   constructor(
     private tripService: TripManagementService,
@@ -62,96 +67,122 @@ export class TripManagement implements OnInit {
   }
 
   loadTrips(): void {
-    this.tripService.getTrips().subscribe({
-      next: trips => {
-        this.trips = this.enrichTrips(trips);
-        if (this.selectedTrip) {
-          this.selectedTrip =
-            this.trips.find(trip => trip.id === this.selectedTrip?.id) ?? null;
+    this.loading = true;
+    this.tripService
+      .getTrips()
+      .pipe(
+        timeout({ first: 12000 }),
+        finalize(() => {
+          this.loading = false;
+          this.cdr.markForCheck();
+        })
+      )
+      .subscribe({
+        next: trips => {
+          this.trips = this.enrichTrips(trips);
+          if (this.selectedTrip) {
+            this.selectedTrip =
+              this.trips.find(trip => trip.id === this.selectedTrip?.id) ?? null;
+          }
+          this.cdr.markForCheck();
+        },
+        error: error => {
+          this.feedbackMessage =
+            error?.name === 'TimeoutError'
+              ? 'Loading trips took too long. Please try again.'
+              : 'Unable to load trips. Please try again.';
+          this.cdr.markForCheck();
         }
-      },
-      error: () => {
-        this.feedbackMessage = 'Unable to load trips. Please try again.';
-      }
-    });
+      });
   }
 
   loadResources(): void {
-    this.fleetService.getVehicles().subscribe({
-      next: vehicles => {
+    this.loadingResources = true;
+    const failed: string[] = [];
+
+    forkJoin({
+      vehicles: this.fleetService.getVehicles().pipe(
+        timeout({ first: 12000 }),
+        catchError(() => {
+          failed.push('vehicles');
+          return of<Vehicle[]>([]);
+        })
+      ),
+      drivers: this.driverService.getDrivers().pipe(
+        timeout({ first: 12000 }),
+        catchError(() => {
+          failed.push('drivers');
+          return of<Driver[]>([]);
+        })
+      ),
+      shipments: this.shipmentService.getShipments().pipe(
+        timeout({ first: 12000 }),
+        catchError(() => {
+          failed.push('shipments');
+          return of<Shipment[]>([]);
+        })
+      )
+    })
+      .pipe(
+        finalize(() => {
+          this.loadingResources = false;
+          this.cdr.markForCheck();
+        })
+      )
+      .subscribe(({ vehicles, drivers, shipments }) => {
         this.vehicles = vehicles;
-        this.trips = this.enrichTrips(this.trips);
-        if (this.selectedTrip) {
-          this.selectedTrip =
-            this.trips.find(trip => trip.id === this.selectedTrip?.id) ?? this.selectedTrip;
-        }
-      },
-      error: () => {
-        this.feedbackMessage = 'Unable to load vehicles. Please try again.';
-      }
-    });
-    this.driverService.getDrivers().subscribe({
-      next: drivers => {
         this.drivers = drivers;
-        this.trips = this.enrichTrips(this.trips);
-        if (this.selectedTrip) {
-          this.selectedTrip =
-            this.trips.find(trip => trip.id === this.selectedTrip?.id) ?? this.selectedTrip;
-        }
-      },
-      error: () => {
-        this.feedbackMessage = 'Unable to load drivers. Please try again.';
-      }
-    });
-    this.shipmentService.getShipments().subscribe({
-      next: shipments => {
         this.shipments = shipments;
-        // Trip responses omit freight shipment refs; join them from the shipment list.
         this.trips = this.enrichTrips(this.trips);
         if (this.selectedTrip) {
           this.selectedTrip =
             this.trips.find(trip => trip.id === this.selectedTrip?.id) ?? this.selectedTrip;
         }
-      },
-      error: () => {
-        this.feedbackMessage = 'Unable to load shipments. Please try again.';
-      }
-    });
+        if (failed.length > 0 && !this.feedbackMessage) {
+          this.feedbackMessage = `Unable to load ${failed.join(', ')}. Please try again.`;
+        }
+        this.cdr.markForCheck();
+      });
   }
 
   private enrichTrips(trips: Trip[]): Trip[] {
-    return this.attachLinkedShipments(trips).map(trip => this.resolveTripDisplay(trip));
-  }
-
-  private resolveTripDisplay(trip: Trip): Trip {
-    const vehicle = this.vehicles.find(item => item.id === trip.vehicleId);
-    const driver = this.drivers.find(item => item.id === trip.driverId);
-    return {
-      ...trip,
-      vehicleRegistration:
-        trip.vehicleRegistration?.trim() ||
-        vehicle?.registrationNumber ||
-        '',
-      driverName:
-        trip.driverName?.trim() ||
-        driver?.fullName ||
-        ''
-    };
-  }
-
-  private attachLinkedShipments(trips: Trip[]): Trip[] {
     if (!trips.length) {
       return trips;
     }
-    return trips.map(trip => {
-      const linked = this.shipments
-        .filter(shipment => shipment.tripId === trip.id)
-        .map(shipment => shipment.referenceNumber || shipment.id);
-      if (!linked.length) {
-        return trip;
+
+    const vehicleById = new Map(this.vehicles.map(vehicle => [vehicle.id, vehicle]));
+    const driverById = new Map(this.drivers.map(driver => [driver.id, driver]));
+    const shipmentsByTripId = new Map<string, string[]>();
+
+    for (const shipment of this.shipments) {
+      if (!shipment.tripId) {
+        continue;
       }
-      const merged = [...new Set([...(trip.shipmentReferences ?? []), ...linked])];
-      return { ...trip, shipmentReferences: merged };
+      const list = shipmentsByTripId.get(shipment.tripId) ?? [];
+      list.push(shipment.referenceNumber || shipment.id);
+      shipmentsByTripId.set(shipment.tripId, list);
+    }
+
+    return trips.map(trip => {
+      const vehicle = trip.vehicleId ? vehicleById.get(trip.vehicleId) : undefined;
+      const driver = trip.driverId ? driverById.get(trip.driverId) : undefined;
+      const linked = shipmentsByTripId.get(trip.id);
+      const shipmentReferences = linked?.length
+        ? [...new Set([...(trip.shipmentReferences ?? []), ...linked])]
+        : (trip.shipmentReferences ?? []);
+
+      return {
+        ...trip,
+        shipmentReferences,
+        vehicleRegistration:
+          trip.vehicleRegistration?.trim() ||
+          vehicle?.registrationNumber ||
+          '',
+        driverName:
+          trip.driverName?.trim() ||
+          driver?.fullName ||
+          ''
+      };
     });
   }
 
@@ -625,12 +656,14 @@ export class TripManagement implements OnInit {
         this.showCreateForm = false;
         this.selectedTrip = saved;
         this.feedbackMessage = 'Trip added successfully.';
+        this.cdr.markForCheck();
       },
       error: (error: HttpErrorResponse) => {
         const message = error.error?.message;
         this.feedbackMessage = typeof message === 'string' && message.trim()
           ? message
           : 'Unable to create trip. Please try again.';
+        this.cdr.markForCheck();
       }
     });
   }
@@ -699,6 +732,7 @@ export class TripManagement implements OnInit {
             this.feedbackMessage =
               'Driver updated. If they were on another trip that had not started, they were moved here.';
             this.loadTrips();
+            this.cdr.markForCheck();
           },
           error: (error: HttpErrorResponse) => {
             const message = error.error?.message;
@@ -706,6 +740,7 @@ export class TripManagement implements OnInit {
               typeof message === 'string' && message.trim()
                 ? message
                 : 'Unable to change the driver.';
+            this.cdr.markForCheck();
           }
         });
     } catch (error) {
@@ -732,12 +767,14 @@ export class TripManagement implements OnInit {
           this.selectedTrip = null;
         }
         this.feedbackMessage = `${trip.referenceNumber} was deleted and shipments returned to READY.`;
+        this.cdr.markForCheck();
       },
       error: (error: HttpErrorResponse) => {
         const message = error.error?.message;
         this.feedbackMessage = typeof message === 'string' && message.trim()
           ? message
           : 'Unable to delete this trip.';
+        this.cdr.markForCheck();
       }
     });
   }
@@ -821,12 +858,14 @@ export class TripManagement implements OnInit {
           this.loadTrips();
           this.loadResources();
           this.feedbackMessage = 'Trip dispatched. Linked shipments are now in transit.';
+          this.cdr.markForCheck();
         },
         error: (error: HttpErrorResponse) => {
           const message = error.error?.message;
           this.feedbackMessage = typeof message === 'string' && message.trim()
             ? message
             : 'Unable to dispatch the trip.';
+          this.cdr.markForCheck();
         }
       });
       return;
@@ -840,12 +879,14 @@ export class TripManagement implements OnInit {
         this.loadTrips();
         this.feedbackMessage =
           `Trip status updated to ${this.getStatusLabel(status)}.`;
+        this.cdr.markForCheck();
       },
       error: (error: HttpErrorResponse) => {
         const message = error.error?.message;
         this.feedbackMessage = typeof message === 'string' && message.trim()
           ? message
           : 'Unable to update trip status.';
+        this.cdr.markForCheck();
       }
     });
   }
@@ -866,9 +907,11 @@ export class TripManagement implements OnInit {
           : this.selectedTrip;
         this.feedbackMessage = 'Stop status updated.';
         this.loadTrips();
+        this.cdr.markForCheck();
       },
       error: () => {
         this.feedbackMessage = 'Could not update the stop status.';
+        this.cdr.markForCheck();
       }
     });
   }
