@@ -678,7 +678,7 @@ approveAccessRequest(): void {
         this.actionSuccess =
           this.isAlreadyApprovedMessage(response)
             ? 'This user has already been approved.'
-            : 'User approved successfully.';
+            : 'Approved. They can sign in now and upload or sell.';
         this.changeDetectorRef.markForCheck();
       },
 
