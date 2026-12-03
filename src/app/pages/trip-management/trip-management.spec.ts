@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { of } from 'rxjs';
 import { TripManagement } from './trip-management';
 import { TripManagementService } from '../../services/trip-management.service';
@@ -39,6 +40,10 @@ describe('TripManagement', () => {
         {
           provide: DriverManagementService,
           useValue: { getDrivers: vi.fn().mockReturnValue(of([])) }
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: { queryParamMap: of(convertToParamMap({})) }
         }
       ]
     }).compileComponents();
