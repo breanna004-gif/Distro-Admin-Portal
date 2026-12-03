@@ -225,7 +225,9 @@ export class AuditLogs implements OnInit {
     return {
       id: String(log.id),
       userId: log.actorId ?? undefined,
-      userName,
+      userName: log.actorName && log.actorName.trim()
+        ? log.actorName.trim()
+        : userName,
       userEmail,
       organizationName,
       action: log.action || 'UNKNOWN',
