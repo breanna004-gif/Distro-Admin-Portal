@@ -74,6 +74,14 @@
     >
       Webhook Events
     </button>
+    <button
+      type="button"
+      class="tab-button"
+      [class.active]="activeTab === 'customerOrders'"
+      (click)="switchTab('customerOrders')"
+    >
+      Customer orders
+    </button>
   </nav>
 
   <!-- Alerts -->
@@ -267,6 +275,23 @@
   <!-- TAB 2: LEDGER & JOURNALS -->
   <!-- ========================================== -->
   <div *ngIf="!loading && activeTab === 'ledger'" class="tab-content">
+    <section class="wallet-grid" aria-label="Wallet">
+      <article class="wallet-card">
+        <p>Paid so far</p>
+        <strong>{{ walletCurrency }} {{ walletCollected | number:'1.2-2' }}</strong>
+        <span>Customer payments already collected.</span>
+      </article>
+      <article class="wallet-card">
+        <p>Distributor wallet</p>
+        <strong>{{ walletCurrency }} {{ walletDistributor | number:'1.2-2' }}</strong>
+        <span>Goods after the 3% fee, plus the delivery fee.</span>
+      </article>
+      <article class="wallet-card wallet-total">
+        <p>MyDistro remains</p>
+        <strong>{{ walletCurrency }} {{ walletRemains | number:'1.2-2' }}</strong>
+        <span>The goods fee left after the distributor is paid.</span>
+      </article>
+    </section>
     <div class="toolbar">
       <div class="filters-row">
         <label>
@@ -308,8 +333,8 @@
           <tr *ngFor="let j of journals">
             <td><strong>{{ j.entryNumber || j.id }}</strong></td>
             <td>{{ j.transactionReference || j.entryType || 'General Entry' }}</td>
-            <td><code>{{ j.debitAccount || 'Accounts Receivable' }}</code></td>
-            <td><code>{{ j.creditAccount || 'Platform Revenue' }}</code></td>
+            <td><code>{{ j.debitAccount || '—' }}</code></td>
+            <td><code>{{ j.creditAccount || '—' }}</code></td>
             <td><strong>{{ j.currency || 'KES' }} {{ j.amount | number:'1.2-2' }}</strong></td>
             <td>{{ j.description || 'System Entry' }}</td>
             <td>{{ j.createdAt | date:'short' }}</td>
@@ -341,7 +366,15 @@
           <dt>Credit Account</dt>
           <dd>{{ selectedJournal?.creditAccount || 'Not available' }}</dd>
           <dt>Amount</dt>
-          <dd>{{ selectedJournal?.currency }} {{ selectedJournal?.amount | number:'1.2-2' }}</dd>
+          <dd>{{ selectedJournal?.currency || 'KES' }} {{ selectedJournal?.amount | number:'1.2-2' }}</dd>
+          <dt>Lines</dt>
+          <dd>
+            <div *ngFor="let line of selectedJournal?.entries">
+              {{ line.direction }} {{ line.accountType }}
+              {{ selectedJournal?.currency || 'KES' }} {{ +(line.amount || 0) | number:'1.2-2' }}
+            </div>
+            <span *ngIf="!selectedJournal?.entries?.length">No lines on this journal.</span>
+          </dd>
           <dt>Description</dt>
           <dd>{{ selectedJournal?.description || 'Not available' }}</dd>
           <dt>Timestamp</dt>
@@ -767,6 +800,68 @@
           </tr>
           <tr *ngIf="webhookEvents.length === 0">
             <td colspan="8" class="empty-cell">No webhook logs available.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div *ngIf="!loading && activeTab === 'customerOrders'" class="tab-content">
+    <p *ngIf="customerOrderSummary && !customerOrderSummary.enabled">
+      Customer-order holding is off. Collected payments still credit the distributor in full.
+    </p>
+    <div class="table-scroll" *ngIf="customerOrderSummary as summary">
+      <table>
+        <tbody>
+          <tr><th>Fee rate</th><td>{{ summary.feeRatePercent | number:'1.2-2' }}%</td></tr>
+          <tr><th>Platform fee income</th><td>KES {{ (summary.platformFeeIncome ?? summary.platformFeesOnPendingOrders) | number:'1.2-2' }}</td></tr>
+          <tr><th>Delivery income</th><td>KES {{ (summary.deliveryIncome ?? summary.clearedPlatformDelivery) | number:'1.2-2' }}</td></tr>
+          <tr><th>Platform fees still on pending orders</th><td>KES {{ summary.platformFeesOnPendingOrders | number:'1.2-2' }}</td></tr>
+        </tbody>
+      </table>
+      <h2>Pending distributor balances</h2>
+      <table>
+        <thead><tr><th>Organization</th><th>Amount</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let row of balanceRows(summary.pendingByOrganization)">
+            <td>{{ row.organizationId }}</td>
+            <td>KES {{ row.amount | number:'1.2-2' }}</td>
+          </tr>
+          <tr *ngIf="balanceRows(summary.pendingByOrganization).length === 0">
+            <td colspan="2" class="empty-cell">No pending balances.</td>
+          </tr>
+        </tbody>
+      </table>
+      <h2>Cleared distributor balances</h2>
+      <table>
+        <thead><tr><th>Organization</th><th>Amount</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let row of balanceRows(summary.clearedByOrganization)">
+            <td>{{ row.organizationId }}</td>
+            <td>KES {{ row.amount | number:'1.2-2' }}</td>
+          </tr>
+          <tr *ngIf="balanceRows(summary.clearedByOrganization).length === 0">
+            <td colspan="2" class="empty-cell">No cleared balances.</td>
+          </tr>
+        </tbody>
+      </table>
+      <h2>Exceptions</h2>
+      <table>
+        <thead><tr><th>Order</th><th>State</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let orderId of summary.failedOrderIds">
+            <td>{{ orderId }}</td><td>Failed</td><td></td>
+          </tr>
+          <tr *ngFor="let orderId of summary.heldOrderIds">
+            <td>{{ orderId }}</td>
+            <td>Held</td>
+            <td>
+              <button type="button" class="secondary-button" [disabled]="actionLoading" (click)="releaseCustomerOrder(orderId)">Release</button>
+              <button type="button" class="secondary-button" [disabled]="actionLoading" (click)="refundCustomerOrder(orderId)">Refund</button>
+            </td>
+          </tr>
+          <tr *ngIf="summary.failedOrderIds.length === 0 && summary.heldOrderIds.length === 0">
+            <td colspan="3" class="empty-cell">No failed or held orders.</td>
           </tr>
         </tbody>
       </table>

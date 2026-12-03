@@ -5,6 +5,8 @@ import {
   inject
 } from '@angular/core';
 
+import { Router } from '@angular/router';
+
 import {
   FormsModule
 } from '@angular/forms';
@@ -37,6 +39,7 @@ export class Notifications implements OnInit {
     inject(NotificationsService);
   private changeDetectorRef =
     inject(ChangeDetectorRef);
+  private router = inject(Router);
 
 
   // ============================================================
@@ -473,6 +476,14 @@ export class Notifications implements OnInit {
 }
 
 
+  openHiredTrip(notification: Notification): void {
+    if (!notification.referenceId) return;
+    if (notification.status === 'UNREAD') {
+      this.markAsRead(notification.id);
+    }
+    this.router.navigate(['/trips'], { queryParams: { tripId: notification.referenceId } });
+  }
+
   // ============================================================
   // MARK AS READ
   // ============================================================
@@ -678,7 +689,7 @@ approveAccessRequest(): void {
         this.actionSuccess =
           this.isAlreadyApprovedMessage(response)
             ? 'This user has already been approved.'
-            : 'User approved successfully.';
+            : 'Approved. They can sign in now and upload or sell.';
         this.changeDetectorRef.markForCheck();
       },
 

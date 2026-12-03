@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { ReportsService } from '../../services/reports';
+import { ThemeService } from '../../services/theme';
 import { Reports } from './reports';
 
 describe('Reports', () => {
@@ -12,11 +13,19 @@ describe('Reports', () => {
   let getRevenueReport: ReturnType<typeof vi.fn>;
   let getOrderReport: ReturnType<typeof vi.fn>;
   let getInventoryReport: ReturnType<typeof vi.fn>;
+  let getDeliveryReport: ReturnType<typeof vi.fn>;
+  let getOrganizationAnalytics: ReturnType<typeof vi.fn>;
+  let isDarkSubject: BehaviorSubject<boolean>;
 
   beforeEach(async () => {
+    isDarkSubject = new BehaviorSubject<boolean>(true);
     getReportOverview = vi.fn(() => of({ totalRevenue: 0 }));
     getRevenueReport = vi.fn(() => of([]));
     getOrderReport = vi.fn(() => of([]));
+    getDeliveryReport = vi.fn(() => of({ byStatus: { DELIVERED: 4, IN_TRANSIT: 2 } }));
+    getOrganizationAnalytics = vi.fn(() => of([
+      { organizationName: 'Northwind Mills', organizationType: 'MANUFACTURER', orders: 12, revenue: 45000 }
+    ]));
     getInventoryReport = vi.fn(() => of({
       totalProducts: 5,
       totalUnits: 120,
@@ -27,15 +36,26 @@ describe('Reports', () => {
 
     await TestBed.configureTestingModule({
       imports: [Reports],
-      providers: [{
-        provide: ReportsService,
-        useValue: {
-          getReportOverview,
-          getRevenueReport,
-          getOrderReport,
-          getInventoryReport
+      providers: [
+        {
+          provide: ReportsService,
+          useValue: {
+            getReportOverview,
+            getRevenueReport,
+            getOrderReport,
+            getInventoryReport,
+            getDeliveryReport,
+            getOrganizationAnalytics
+          }
+        },
+        {
+          provide: ThemeService,
+          useValue: {
+            isDarkMode: () => isDarkSubject.value,
+            isDark$: isDarkSubject.asObservable()
+          }
         }
-      }]
+      ]
     }).compileComponents();
 
     fixture = TestBed.createComponent(Reports);
@@ -144,5 +164,39 @@ describe('Reports', () => {
       { status: 'RECONCILED', count: 0 }
     ]);
     expect(component.errorMessage).toBe('');
+  });
+
+  it('loads delivery status breakdown, partner analytics, tabs, and theme sync', () => {
+    component.loadReports();
+
+    expect(component.deliveryStatusData).toEqual([
+      { status: 'DELIVERED', count: 4 },
+      { status: 'IN_TRANSIT', count: 2 }
+    ]);
+    expect(component.organizationBreakdown).toEqual([
+      {
+        name: 'Northwind Mills',
+        type: 'MANUFACTURER',
+        orders: 12,
+        revenue: 45000
+      }
+    ]);
+
+    component.setTab('FINANCIAL');
+    expect(component.activeTab).toBe('FINANCIAL');
+
+    isDarkSubject.next(false);
+    expect((component.revenueChartOptions?.scales?.['x'] as any)?.ticks?.color).toBe('#64748b');
+  });
+
+  it('renders duplicate organization names without NG0955 tracking errors', () => {
+    getOrganizationAnalytics.mockReturnValue(of([
+      { organizationName: 'Simba Cement', organizationType: 'MANUFACTURER', orders: 5, revenue: 20000 },
+      { organizationName: 'Simba Cement', organizationType: 'DISTRIBUTOR', orders: 2, revenue: 8000 }
+    ]));
+
+    component.loadReports();
+    expect(() => fixture.detectChanges()).not.toThrow();
+    expect(component.organizationBreakdown.length).toBe(2);
   });
 });

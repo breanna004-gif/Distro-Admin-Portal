@@ -55,10 +55,12 @@ export interface Driver {
   pendingFullName?: string;
   pendingPhoneNumber?: string;
   pendingLicenseNumber?: string;
+  avatarUrl?: string;
   nationalId: string;
   status: DriverStatus;
   createdAt: string;
   notes: string;
   authorizations: DriverCompanyAuthorization[];
   onboarding: DriverOnboarding;
+  avatarUrl?: string;
 }

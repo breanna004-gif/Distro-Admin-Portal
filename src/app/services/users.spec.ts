@@ -46,7 +46,7 @@ describe('UsersService', () => {
       receivedUsers = users;
     });
 
-    const request = httpTesting.expectOne('/api/admin/users');
+    const request = httpTesting.expectOne(request => request.url === '/api/admin/users');
     expect(request.request.method).toBe('GET');
     request.flush(response);
 
@@ -64,7 +64,8 @@ describe('UsersService', () => {
       otpDeliveryStatus: undefined,
       activationLinkDeliveryStatus: undefined,
       invitationSentAt: undefined,
-      phoneVerified: true
+      phoneVerified: true,
+      avatarUrl: undefined
     }]);
   });
 
@@ -75,7 +76,7 @@ describe('UsersService', () => {
       receivedUsers = users;
     });
 
-    const request = httpTesting.expectOne('/api/admin/users');
+    const request = httpTesting.expectOne(request => request.url === '/api/admin/users');
     request.flush({
       content: [{
         id: 'user-id',
@@ -109,7 +110,8 @@ describe('UsersService', () => {
       otpDeliveryStatus: undefined,
       activationLinkDeliveryStatus: undefined,
       invitationSentAt: undefined,
-      phoneVerified: true
+      phoneVerified: true,
+      avatarUrl: undefined
     }]);
   });
 
@@ -120,7 +122,7 @@ describe('UsersService', () => {
       count = result;
     });
 
-    const request = httpTesting.expectOne('/api/admin/users');
+    const request = httpTesting.expectOne(request => request.url === '/api/admin/users');
     request.flush({
       content: [{
         id: 'user-id',

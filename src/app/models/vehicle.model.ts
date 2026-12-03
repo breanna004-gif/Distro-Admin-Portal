@@ -46,5 +46,7 @@ export interface Vehicle {
   lastServiceDate: string;
   nextServiceDate: string;
   notes: string;
+  imageUrl?: string | null;
+  imageUrls?: string[];
   createdAt: string;
 }

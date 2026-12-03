@@ -1,11 +1,13 @@
 import {
   ChangeDetectorRef,
   Component,
+  OnDestroy,
   OnInit,
   inject
 } from '@angular/core';
 
 import {
+  DatePipe,
   DecimalPipe,
   NgClass
 } from '@angular/common';
@@ -18,27 +20,30 @@ import {
   OrderStatsResponse
 } from '../../services/orders';
 
-import { Order } from '../../models/order.model';
+import { Order, OrderLine } from '../../models/order.model';
 import { Driver } from '../../models/driver.model';
 import { Vehicle } from '../../models/vehicle.model';
 import { DriverManagementService } from '../../services/driver-management.service';
 import { FleetManagementService } from '../../services/fleet-management.service';
 import { ReportColumn, ReportRow } from '../../models/report.model';
 import { ReportDownload } from '../../shared/components/report-download/report-download';
+import { MediaThumb } from '../../shared/components/media-thumb/media-thumb';
 
 @Component({
   selector: 'app-orders',
   standalone: true,
   imports: [
     FormsModule,
+    DatePipe,
     DecimalPipe,
     NgClass,
-    ReportDownload
+    ReportDownload,
+    MediaThumb
   ],
   templateUrl: './orders.html',
   styleUrl: './orders.css'
 })
-export class Orders implements OnInit {
+export class Orders implements OnInit, OnDestroy {
   readonly reportColumns: ReportColumn[] = [
     { key: 'orderNumber', header: 'Order Number' },
     { key: 'customerName', header: 'Customer' },
@@ -71,6 +76,10 @@ export class Orders implements OnInit {
 
   orders: Order[] = [];
 
+  private readonly itemImageUrls = new Map<string, string>();
+  private readonly pendingImages = new Set<string>();
+  private destroyed = false;
+
   get reportData(): ReportRow[] {
     return this.orders.map(order => ({
       orderNumber: order.orderNumber ?? order.id,
@@ -97,6 +106,8 @@ export class Orders implements OnInit {
   pendingOrders = 0;
 
   totalOrderValue = 0;
+
+  private statsLoaded = false;
 
   // ==========================================
   // UI STATE
@@ -176,7 +187,12 @@ export class Orders implements OnInit {
           this.totalPages =
             response.totalPages ?? 1;
 
+          if (!this.statsLoaded || this.totalOrders === 0) {
+            this.applyOrderFallbackStats();
+          }
+
           this.loading = false;
+          this.loadItemImages(this.orders);
           this.changeDetectorRef.markForCheck();
 
         },
@@ -231,18 +247,21 @@ export class Orders implements OnInit {
       .subscribe({
 
         next: (stats: OrderStatsResponse) => {
+          const total = Number(stats.totalOrders ?? 0);
+          const active = Number(stats.activeOrders ?? 0);
+          const pending = Number(stats.pendingOrders ?? 0);
+          const value = Number(stats.totalOrderValue ?? 0);
 
-          this.totalOrders =
-            stats.totalOrders ?? 0;
+          if (total > 0 || (this.totalElements === 0 && this.orders.length === 0)) {
+            this.statsLoaded = true;
+            this.totalOrders = total;
+            this.activeOrders = active;
+            this.pendingOrders = pending;
+            this.totalOrderValue = value;
+          } else {
+            this.applyOrderFallbackStats();
+          }
 
-          this.activeOrders =
-            stats.activeOrders ?? 0;
-
-          this.pendingOrders =
-            stats.pendingOrders ?? 0;
-
-          this.totalOrderValue =
-            Number(stats.totalOrderValue ?? 0);
           this.changeDetectorRef.markForCheck();
 
         },
@@ -254,19 +273,32 @@ export class Orders implements OnInit {
             error
           );
 
-          this.totalOrders = 0;
-
-          this.activeOrders = 0;
-
-          this.pendingOrders = 0;
-
-          this.totalOrderValue = 0;
+          this.statsLoaded = false;
+          this.applyOrderFallbackStats();
           this.changeDetectorRef.markForCheck();
 
         }
 
       });
 
+  }
+
+  private applyOrderFallbackStats(): void {
+    this.totalOrders = Math.max(this.totalElements, this.orders.length);
+    this.pendingOrders = this.orders.filter(
+      order => order.status === 'PENDING'
+    ).length;
+    this.activeOrders = this.orders.filter(
+      order =>
+        order.status !== 'DELIVERED' &&
+        order.status !== 'CANCELLED' &&
+        order.status !== 'FAILED' &&
+        order.status !== 'REFUNDED'
+    ).length;
+    this.totalOrderValue = this.orders.reduce(
+      (sum, order) => sum + Number(order.totalAmount ?? 0),
+      0
+    );
   }
 
   // ==========================================
@@ -354,6 +386,7 @@ export class Orders implements OnInit {
           this.selectedOrder = order;
 
           this.loadingOrder = false;
+          this.loadItemImages([order]);
           this.changeDetectorRef.markForCheck();
 
         },
@@ -390,6 +423,12 @@ export class Orders implements OnInit {
     return this.vehicles.filter(vehicle =>
       vehicle.status === 'AVAILABLE' || vehicle.status === 'ASSIGNED'
     );
+  }
+
+  get selectedDispatchVehicle(): Vehicle | null {
+    return this.availableVehicles.find(
+      vehicle => vehicle.id === this.selectedVehicleId
+    ) ?? null;
   }
 
   get canDispatchOrder(): boolean {
@@ -500,8 +539,11 @@ export class Orders implements OnInit {
   // ==========================================
 
   getStatusClass(
-    status: string
+    status?: string | null
   ): string {
+    if (!status) {
+      return 'pending';
+    }
 
     return status
       .toLowerCase()
@@ -509,18 +551,104 @@ export class Orders implements OnInit {
 
   }
 
+  formatStatus(status?: string | null): string {
+    if (!status) {
+      return 'Pending';
+    }
+    return status
+      .toLowerCase()
+      .replace(/_/g, ' ')
+      .replace(/\b\w/g, letter => letter.toUpperCase());
+  }
+
+  formatPaymentStatus(status?: string | null): string {
+    switch (status) {
+      case 'CONFIRMED':
+      case 'PAID':
+        return 'Paid';
+      case 'RECONCILED':
+        return 'Reconciled';
+      case 'REVERSED':
+      case 'REFUNDED':
+        return 'Refunded';
+      case 'FAILED':
+        return 'Failed';
+      default:
+        return 'Pending';
+    }
+  }
+
+  previewItems(order: Order): OrderLine[] {
+    return (order.items ?? []).slice(0, 3);
+  }
+
+  extraItemCount(order: Order): number {
+    return Math.max(0, (order.items?.length ?? 0) - 3);
+  }
+
+  imageSrc(url?: string): string {
+    if (!url) {
+      return '';
+    }
+    return this.itemImageUrls.get(url) ?? '';
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    for (const url of this.itemImageUrls.values()) {
+      URL.revokeObjectURL(url);
+    }
+    this.itemImageUrls.clear();
+  }
+
+  private loadItemImages(orders: Array<Order | null>): void {
+    for (const order of orders) {
+      for (const item of order?.items ?? []) {
+        this.fetchItemImage(item.imageUrl);
+      }
+    }
+  }
+
+  private fetchItemImage(url?: string): void {
+    if (!url || this.itemImageUrls.has(url) || this.pendingImages.has(url)) {
+      return;
+    }
+    this.pendingImages.add(url);
+    this.ordersService.fetchImage(url).subscribe({
+      next: blob => {
+        this.pendingImages.delete(url);
+        if (this.destroyed || blob.type.includes('json') || blob.type.startsWith('text/')) {
+          return;
+        }
+        this.itemImageUrls.set(url, URL.createObjectURL(blob));
+        this.changeDetectorRef.markForCheck();
+      },
+      error: () => {
+        this.pendingImages.delete(url);
+      }
+    });
+  }
+
   // ==========================================
   // PAYMENT STATUS CLASS
   // ==========================================
 
   getPaymentStatusClass(
-    status: string
+    status?: string | null
   ): string {
-
-    return status
-      .toLowerCase()
-      .replace(/_/g, '-');
-
+    switch (status) {
+      case 'CONFIRMED':
+      case 'PAID':
+      case 'RECONCILED':
+        return 'paid';
+      case 'FAILED':
+        return 'failed';
+      case 'REVERSED':
+      case 'REFUNDED':
+        return 'refunded';
+      default:
+        return 'pending';
+    }
   }
 
 }

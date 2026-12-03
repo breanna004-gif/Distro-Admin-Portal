@@ -31,6 +31,49 @@
   align-items: center;
 }
 
+.wallet-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.wallet-card {
+  padding: 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.wallet-card p,
+.wallet-card span {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.wallet-card strong {
+  display: block;
+  margin: 8px 0 6px;
+  font-size: 22px;
+  color: #172033;
+}
+
+.wallet-total {
+  background: #ecfdf3;
+  border-color: #abefc6;
+}
+
+.wallet-total strong {
+  color: #067647;
+}
+
+@media (max-width: 900px) {
+  .wallet-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 /* Navigation Tabs */
 .tab-nav {
   display: flex;

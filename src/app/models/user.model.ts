@@ -56,4 +56,6 @@ export interface User {
   lastActive?: string;
 
   createdAt?: string;
+
+  avatarUrl?: string;
 }

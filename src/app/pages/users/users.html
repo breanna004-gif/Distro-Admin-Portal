@@ -338,11 +338,15 @@
                 <td>
                   <div class="user-cell">
                     <div class="user-avatar">
-                      {{
-                        user.name
-                          ? user.name.charAt(0).toUpperCase()
-                          : '?'
-                      }}
+                      @if (avatarPreviews[user.id]) {
+                        <img [src]="avatarPreviews[user.id]" alt="" />
+                      } @else {
+                        {{
+                          user.name
+                            ? user.name.charAt(0).toUpperCase()
+                            : '?'
+                        }}
+                      }
                     </div>
                     <div class="user-details">
                       <strong>{{ user.name }}</strong>
@@ -617,11 +621,15 @@
 
             <div class="large-user-avatar">
 
-              {{
-                selectedUser.name
-                  ? selectedUser.name.charAt(0).toUpperCase()
-                  : '?'
-              }}
+              @if (avatarPreviews[selectedUser.id]) {
+                <img [src]="avatarPreviews[selectedUser.id]" alt="" />
+              } @else {
+                {{
+                  selectedUser.name
+                    ? selectedUser.name.charAt(0).toUpperCase()
+                    : '?'
+                }}
+              }
 
             </div>
 
@@ -697,6 +705,19 @@
             </div>
 
           </div>
+
+          @if (selectedUser.role !== 'SUPER_ADMIN') {
+            <div class="photo-upload-row">
+              <p class="muted-copy">PNG, JPEG, or WebP up to 5 MB. This photo is what other people see for the account.</p>
+              <label class="secondary-button photo-upload">
+                {{ photoUploading ? 'Saving…' : 'Upload photo' }}
+                <input type="file" accept="image/png,image/jpeg,image/webp" (change)="onUserPhoto($event)" [disabled]="photoUploading" />
+              </label>
+              @if (photoError) {
+                <p class="modal-error" role="alert">{{ photoError }}</p>
+              }
+            </div>
+          }
 
 
           <!-- ACCOUNT INFORMATION -->

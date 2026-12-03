@@ -1172,6 +1172,16 @@ tbody tr:hover {
   line-height: 1.6;
 }
 
+.product-image-section .image-upload-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.product-image-section .approval-action-message {
+  margin-top: 10px;
+}
+
 
 /* =========================================================
    MODAL SCROLLBAR

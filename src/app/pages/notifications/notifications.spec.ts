@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -33,6 +34,9 @@ describe('Notifications', () => {
           getNotifications,
           getAccessRequest
         }
+      }, {
+        provide: Router,
+        useValue: { navigate: vi.fn() }
       }]
     }).compileComponents();
 

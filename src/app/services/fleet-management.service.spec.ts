@@ -85,4 +85,35 @@ describe('FleetManagementService', () => {
       status: 'AVAILABLE'
     });
   });
+
+  it('maps vehicle imageUrl and uploads vehicle photos', () => {
+    let vehicle: Vehicle | undefined;
+
+    service.getVehicleById('vehicle-1').subscribe(result => {
+      vehicle = result;
+    });
+
+    const getReq = httpTesting.expectOne('/api/v1/vehicles/vehicle-1');
+    getReq.flush({
+      id: 'vehicle-1',
+      registrationNumber: 'KAA 123A',
+      imageUrl: '/api/v1/files/kaa123a.jpg',
+      imageUrls: ['/api/v1/files/kaa123a.jpg', '/api/v1/files/kaa123a-side.jpg']
+    });
+
+    expect(vehicle?.imageUrl).toBe('/api/v1/files/kaa123a.jpg');
+    expect(vehicle?.imageUrls?.length).toBe(2);
+
+    const file = new File(['img'], 'truck.jpg', { type: 'image/jpeg' });
+    let uploaded: string | null | undefined;
+    service.uploadVehicleImage('vehicle-1', file).subscribe(url => {
+      uploaded = url;
+    });
+
+    const uploadReq = httpTesting.expectOne('/api/v1/vehicles/vehicle-1/image');
+    expect(uploadReq.request.method).toBe('POST');
+    expect(uploadReq.request.body instanceof FormData).toBe(true);
+    uploadReq.flush({ imageUrl: '/api/v1/files/truck.jpg' });
+    expect(uploaded).toBe('/api/v1/files/truck.jpg');
+  });
 });

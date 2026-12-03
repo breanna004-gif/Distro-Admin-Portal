@@ -14,27 +14,12 @@
     ></button>
   }
 
-  @if (!sidebarOpen) {
-    <button
-      class="sidebar-notch"
-      type="button"
-      aria-controls="primary-sidebar"
-      aria-expanded="false"
-      aria-label="Open sidebar"
-      title="Open sidebar"
-      (click)="toggleSidebar()"
-    >
-      <span class="oreos-icon" aria-hidden="true">
-        <span></span>
-        <span></span>
-        <span></span>
-      </span>
-    </button>
-  }
-
   <div class="main-section">
 
-    <app-navbar></app-navbar>
+    <app-navbar
+      [sidebarOpen]="sidebarOpen"
+      (toggleSidebar)="toggleSidebar()"
+    ></app-navbar>
 
     <main class="page-content">
       <router-outlet></router-outlet>

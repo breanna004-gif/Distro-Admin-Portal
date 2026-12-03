@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 import {
   Beneficiary,
   CommissionRule,
@@ -30,6 +30,24 @@ export interface PageQuery {
   search?: string;
 }
 
+export interface OrganizationBalance {
+  organizationId: string;
+  amount: number;
+}
+
+export interface CustomerOrderReconciliationSummary {
+  enabled: boolean;
+  feeRatePercent: number;
+  platformFeesOnPendingOrders: number;
+  pendingByOrganization: Record<string, number>;
+  clearedByOrganization: Record<string, number>;
+  clearedPlatformDelivery: number;
+  failedOrderIds: string[];
+  heldOrderIds: string[];
+  platformFeeIncome?: number;
+  deliveryIncome?: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class FinancialOperationsService {
   private readonly http = inject(HttpClient);
@@ -45,8 +63,41 @@ export class FinancialOperationsService {
     return params;
   }
 
+  getCustomerWallet(): Observable<{ collected: number; platformFee: number; distributorPayable: number; currency: string }> {
+    return this.http.get<{
+      collected?: number | string;
+      platformFee?: number | string;
+      distributorPayable?: number | string;
+      currency?: string;
+    }>(`${this.base}/customer-wallet`).pipe(
+      map(row => ({
+        collected: Number(row.collected ?? 0),
+        platformFee: Number(row.platformFee ?? 0),
+        distributorPayable: Number(row.distributorPayable ?? 0),
+        currency: row.currency || 'KES'
+      }))
+    );
+  }
+
   getJournals<T = JournalEntry>(query: PageQuery = {}): Observable<SpringPage<T>> {
     return this.http.get<SpringPage<T>>(`${this.base}/ledger/journals`, { params: this.params(query) });
+  }
+
+  getOrderAmounts(): Observable<Array<{ subtotal: number; delivery: number; total: number; status: string }>> {
+    const params = new HttpParams().set('page', '0').set('size', '100');
+    return this.http.get<SpringPage<{
+      subtotalAmount?: number | string;
+      deliveryFee?: number | string;
+      totalAmount?: number | string;
+      status?: string;
+    }>>('/api/v1/orders', { params }).pipe(
+      map(page => (page.content || []).map(order => ({
+        subtotal: Number(order.subtotalAmount ?? order.totalAmount ?? 0),
+        delivery: Number(order.deliveryFee ?? 0),
+        total: Number(order.totalAmount ?? 0),
+        status: order.status || ''
+      })))
+    );
   }
 
   getJournal<T = JournalEntry>(id: string): Observable<T> {
@@ -139,5 +190,17 @@ export class FinancialOperationsService {
 
   recordExternalPayout<T = Record<string, unknown>>(request: unknown): Observable<T> {
     return this.http.post<T>('/api/v1/admin/organization-payouts', request);
+  }
+
+  getCustomerOrderReconciliation(): Observable<CustomerOrderReconciliationSummary> {
+    return this.http.get<CustomerOrderReconciliationSummary>('/api/v1/admin/customer-order-reconciliation');
+  }
+
+  releaseCustomerOrderHold(orderId: string): Observable<void> {
+    return this.http.post<void>(`/api/v1/admin/customer-order-reconciliation/${encodeURIComponent(orderId)}/release`, {});
+  }
+
+  refundCustomerOrderHold(orderId: string): Observable<void> {
+    return this.http.post<void>(`/api/v1/admin/customer-order-reconciliation/${encodeURIComponent(orderId)}/refund`, {});
   }
 }

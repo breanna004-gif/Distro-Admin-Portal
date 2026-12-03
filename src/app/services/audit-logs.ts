@@ -22,7 +22,8 @@ export class AuditLogsService {
     size: number = 20,
     userId?: string,
     entityType?: string,
-    entityId?: string
+    entityId?: string,
+    action?: string
   ): Observable<AuditLogPage> {
 
     let params = new HttpParams()
@@ -39,6 +40,10 @@ export class AuditLogsService {
 
     if (entityId) {
       params = params.set('entityId', entityId);
+    }
+
+    if (action) {
+      params = params.set('action', action);
     }
 
     return this.http.get<AuditLogPage>(

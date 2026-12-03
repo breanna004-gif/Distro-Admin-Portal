@@ -44,12 +44,14 @@ interface BackendDriver {
   pendingFullName?: string | null;
   pendingPhoneNumber?: string | null;
   pendingLicenseNumber?: string | null;
+  avatarUrl?: string | null;
   licenceNumber?: string | null;
   licenceExpiry?: string | null;
   driver?: BackendDriver | null;
   data?: BackendDriver | null;
   content?: BackendDriver | null;
   user?: BackendDriver | null;
+  avatarUrl?: string | null;
 }
 
 @Injectable({
@@ -134,6 +136,14 @@ export class DriverManagementService {
     );
   }
 
+  uploadAvatar(id: string, file: File): Observable<string | null> {
+    const body = new FormData();
+    body.append('avatar', file);
+    return this.http
+      .post<{ avatarUrl?: string | null }>(`${this.apiUrl}/${id}/avatar`, body)
+      .pipe(map(response => response.avatarUrl ?? null));
+  }
+
   reviewProfileChange(
     driverId: string,
     decision: 'APPROVED' | 'REJECTED'
@@ -207,8 +217,17 @@ export class DriverManagementService {
       licenceExpiry: driver.licenseExpiryDate ?? driver.licenceExpiry ?? '',
       pendingFullName: driver.pendingFullName ?? '',
       pendingPhoneNumber: driver.pendingPhoneNumber ?? '',
-      pendingLicenseNumber: driver.pendingLicenseNumber ?? ''
+      pendingLicenseNumber: driver.pendingLicenseNumber ?? '',
+      avatarUrl: driver.avatarUrl ?? user.avatarUrl ?? undefined
     };
+  }
+
+  uploadAvatar(id: string, file: File): Observable<string | null> {
+    const body = new FormData();
+    body.append('avatar', file);
+    return this.http
+      .post<{ avatarUrl?: string | null }>(`${this.apiUrl}/${id}/avatar`, body)
+      .pipe(map(response => response.avatarUrl ?? null));
   }
 
   private mapAuthorizations(

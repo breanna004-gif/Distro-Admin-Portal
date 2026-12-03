@@ -6,6 +6,15 @@
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link id="app-favicon" rel="icon" type="image/jpeg" href="mydistro-mark.jpg">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('admin_theme');
+        var theme = saved === 'light' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body>
   <app-root></app-root>

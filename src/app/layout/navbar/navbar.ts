@@ -1,8 +1,11 @@
 import {
   Component,
   DestroyRef,
+  EventEmitter,
   HostListener,
+  Input,
   OnInit,
+  Output,
   inject
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -25,12 +28,20 @@ export class Navbar implements OnInit {
   private themeService = inject(ThemeService);
   private destroyRef = inject(DestroyRef);
 
+  @Input() sidebarOpen = false;
+  @Output() toggleSidebar = new EventEmitter<void>();
+
   profileMenuOpen = false;
   isDarkMode = false;
   unreadNotificationCount: number | null = null;
 
   constructor() {
     this.isDarkMode = this.themeService.isDarkMode();
+    this.themeService.isDark$
+      ?.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(isDark => {
+        this.isDarkMode = isDark;
+      });
   }
 
   ngOnInit(): void {

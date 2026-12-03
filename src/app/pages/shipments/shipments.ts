@@ -1,8 +1,9 @@
 
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
+import { finalize, timeout } from 'rxjs';
 import { Organization, OrganizationService } from '../../services/organization';
 import {
   HandlingRequirement,
@@ -25,13 +26,16 @@ type ShipmentOrganization = Organization & {
   templateUrl: './shipments.html',
   styleUrl: './shipments.css'
 })
-export class Shipments {
+export class Shipments implements OnInit {
   private readonly shipmentService = inject(ShipmentManagementService);
   private readonly organizationService = inject(OrganizationService);
   private readonly authService = inject(AuthService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   shipments: Shipment[] = [];
   searchTerm = '';
+  loading = false;
+  loadingOrganizations = false;
   showForm = false;
   selectedShipment: Shipment | null = null;
   errorMessage = '';
@@ -46,9 +50,8 @@ export class Shipments {
   editingLocation = false;
   locationDraft = this.emptyLocation();
 
-  constructor() {
+  ngOnInit(): void {
     this.refreshShipments();
-    this.loadOrganizations();
   }
 
   private emptyForm() {
@@ -87,29 +90,59 @@ export class Shipments {
   }
 
   refreshShipments(): void {
-    this.shipmentService.getShipments().subscribe({
-      next: shipments => {
-        this.shipments = shipments;
-      },
-      error: () => {
-        this.errorMessage = 'Unable to load shipments. Please try again.';
-      }
-    });
+    this.loading = true;
+    this.shipmentService
+      .getShipments()
+      .pipe(
+        timeout({ first: 12000 }),
+        finalize(() => {
+          this.loading = false;
+          this.cdr.markForCheck();
+        })
+      )
+      .subscribe({
+        next: shipments => {
+          this.shipments = shipments;
+          this.cdr.markForCheck();
+        },
+        error: error => {
+          this.errorMessage =
+            error?.name === 'TimeoutError'
+              ? 'Loading shipments took too long. Please try again.'
+              : 'Unable to load shipments. Please try again.';
+          this.cdr.markForCheck();
+        }
+      });
   }
 
   private loadOrganizations(): void {
-    this.organizationService.getBusinessOrganizations().subscribe({
-      next: organizations => {
-        this.organizations = organizations.filter(
-          (organization): organization is ShipmentOrganization =>
-            organization.type === 'MANUFACTURER' ||
-            organization.type === 'DISTRIBUTOR'
-        );
-      },
-      error: () => {
-        this.errorMessage = 'Unable to load organizations. Please try again.';
-      }
-    });
+    if (this.loadingOrganizations) {
+      return;
+    }
+    this.loadingOrganizations = true;
+    this.organizationService
+      .getBusinessOrganizations()
+      .pipe(
+        timeout({ first: 12000 }),
+        finalize(() => {
+          this.loadingOrganizations = false;
+          this.cdr.markForCheck();
+        })
+      )
+      .subscribe({
+        next: organizations => {
+          this.organizations = organizations.filter(
+            (organization): organization is ShipmentOrganization =>
+              organization.type === 'MANUFACTURER' ||
+              organization.type === 'DISTRIBUTOR'
+          );
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.errorMessage = 'Unable to load organizations. Please try again.';
+          this.cdr.markForCheck();
+        }
+      });
   }
 
   get filteredShipments(): Shipment[] {
@@ -152,6 +185,9 @@ export class Shipments {
     this.selectedShipment = null;
     this.form = this.emptyForm();
     this.showForm = true;
+    if (!this.organizations.length) {
+      this.loadOrganizations();
+    }
   }
 
   closeForm(): void {
@@ -257,12 +293,14 @@ export class Shipments {
           this.showForm = false;
           this.form = this.emptyForm();
           this.successMessage = 'Shipment added successfully.';
+          this.cdr.markForCheck();
         },
         error: error => {
           this.errorMessage = this.getApiErrorMessage(
             error,
             'Unable to register this shipment.'
           );
+          this.cdr.markForCheck();
         }
       });
   }
@@ -339,9 +377,11 @@ export class Shipments {
           ? `${shipment.referenceNumber} location saved. The driver was notified in the app.`
           : `${shipment.referenceNumber} location saved.`;
         this.errorMessage = '';
+        this.cdr.markForCheck();
       },
       error: error => {
         this.errorMessage = this.getApiErrorMessage(error, 'Unable to correct this location.');
+        this.cdr.markForCheck();
       }
     });
   }
@@ -354,12 +394,14 @@ export class Shipments {
         this.successMessage =
           `${shipment.referenceNumber} updated to ${this.statusLabel(status)}.`;
         this.errorMessage = '';
+        this.cdr.markForCheck();
       },
       error: error => {
         this.errorMessage = this.getApiErrorMessage(
           error,
           'Unable to update this shipment.'
         );
+        this.cdr.markForCheck();
       }
     });
   }
@@ -377,12 +419,14 @@ export class Shipments {
         this.selectedShipment = null;
         this.successMessage = `${shipment.referenceNumber} was deleted.`;
         this.errorMessage = '';
+        this.cdr.markForCheck();
       },
       error: error => {
         this.errorMessage = this.getApiErrorMessage(
           error,
           'Unable to delete this shipment.'
         );
+        this.cdr.markForCheck();
       }
     });
   }

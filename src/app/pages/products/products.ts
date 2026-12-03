@@ -19,10 +19,14 @@ import {
   OrganizationService,
   Organization
 } from '../../services/organization';
+import { AuthService } from '../../services/auth';
+import { MediaService } from '../../services/media.service';
+import { MediaThumb } from '../../shared/components/media-thumb/media-thumb';
+import { ImagePicker } from '../../shared/components/image-picker/image-picker';
 
 @Component({
   selector: 'app-products',
-  imports: [FormsModule, DecimalPipe],
+  imports: [FormsModule, DecimalPipe, MediaThumb, ImagePicker],
   templateUrl: './products.html',
   styleUrl: './products.css'
 })
@@ -31,6 +35,16 @@ export class Products implements OnInit {
   private productService = inject(ProductService);
   private organizationService = inject(OrganizationService);
   private changeDetectorRef = inject(ChangeDetectorRef);
+  private authService = inject(AuthService);
+  private mediaService = inject(MediaService);
+
+  get isPlatformAdmin(): boolean {
+    return this.authService.isPlatformAdmin();
+  }
+
+  get currentUserOrganizationId(): string | null {
+    return this.authService.getOrganizationId();
+  }
 
   productStats: ProductStats = {
     totalProducts: 0,
@@ -50,6 +64,7 @@ export class Products implements OnInit {
 
   errorMessage = '';
   categoriesError = '';
+  imageNotice = '';
 
   searchTerm = '';
   currentPage = 0;
@@ -61,6 +76,7 @@ export class Products implements OnInit {
   showAddProductModal = false;
   savingProduct = false;
   addProductError = '';
+  selectedImageFile: File | null = null;
 
   newProduct = {
     name: '',
@@ -80,6 +96,10 @@ export class Products implements OnInit {
   approvingProduct = false;
   approvalActionError = '';
   approvalActionSuccess = '';
+  viewImageFile: File | null = null;
+  uploadingProductImage = false;
+  imageUploadError = '';
+  imageUploadSuccess = '';
 
   private searchTimer?: ReturnType<typeof setTimeout>;
 
@@ -269,12 +289,16 @@ export class Products implements OnInit {
   openAddProductModal(): void {
 
     this.addProductError = '';
+    this.imageNotice = '';
+    this.selectedImageFile = null;
 
     this.newProduct = {
       name: '',
       sku: '',
       category: this.categories[0] ?? '',
-      organizationId: '',
+      organizationId: (!this.isPlatformAdmin && this.currentUserOrganizationId)
+        ? this.currentUserOrganizationId
+        : '',
       description: '',
       unitPrice: 0,
       stockQuantity: 0
@@ -298,6 +322,7 @@ export class Products implements OnInit {
 
     this.showAddProductModal = false;
     this.addProductError = '';
+    this.selectedImageFile = null;
   }
 
   saveProduct(): void {
@@ -379,36 +404,39 @@ export class Products implements OnInit {
     };
 
     this.savingProduct = true;
+    const imageFile = this.selectedImageFile;
 
     this.productService
       .createProduct(payload)
       .pipe(
-
-        timeout({ first: 10000 }),
-
-        finalize(() => {
-          this.savingProduct = false;
-          this.changeDetectorRef.markForCheck();
-        })
+        timeout({ first: 10000 })
       )
       .subscribe({
 
         next: product => {
+          if (!imageFile) {
+            this.finishProductSave();
+            return;
+          }
 
-          console.log(
-            'Product created successfully:',
-            product
-          );
-
-          this.showAddProductModal = false;
-
-          this.loadProducts();
-
-          this.loadProductStats();
-          this.changeDetectorRef.markForCheck();
+          this.productService
+            .uploadProductImage(product.id, imageFile)
+            .pipe(timeout({ first: 15000 }))
+            .subscribe({
+              next: () => {
+                this.finishProductSave();
+              },
+              error: error => {
+                console.error('Failed to upload product image:', error);
+                this.finishProductSave(
+                  'Product created, but the image could not be uploaded yet. You can add it from product details once the backend upload endpoint is connected.'
+                );
+              }
+            });
         },
 
         error: error => {
+          this.savingProduct = false;
 
           console.error(
             'Failed to create product:',
@@ -426,11 +454,24 @@ export class Products implements OnInit {
       });
   }
 
+  private finishProductSave(notice = ''): void {
+    this.savingProduct = false;
+    this.selectedImageFile = null;
+    this.showAddProductModal = false;
+    this.imageNotice = notice;
+    this.loadProducts();
+    this.loadProductStats();
+    this.changeDetectorRef.markForCheck();
+  }
+
   viewProduct(productId: string): void {
 
     this.viewProductError = '';
     this.approvalActionError = '';
     this.approvalActionSuccess = '';
+    this.imageUploadError = '';
+    this.imageUploadSuccess = '';
+    this.viewImageFile = null;
     this.selectedProduct = null;
 
     this.loadingProduct = true;
@@ -473,7 +514,7 @@ export class Products implements OnInit {
 
   closeViewProductModal(): void {
 
-    if (this.loadingProduct || this.approvingProduct) {
+    if (this.loadingProduct || this.approvingProduct || this.uploadingProductImage) {
       return;
     }
 
@@ -482,6 +523,60 @@ export class Products implements OnInit {
     this.viewProductError = '';
     this.approvalActionError = '';
     this.approvalActionSuccess = '';
+    this.viewImageFile = null;
+    this.imageUploadError = '';
+    this.imageUploadSuccess = '';
+  }
+
+  uploadSelectedProductImage(): void {
+    const product = this.selectedProduct;
+    const file = this.viewImageFile;
+
+    if (!product || !file || this.uploadingProductImage) {
+      return;
+    }
+
+    this.uploadingProductImage = true;
+    this.imageUploadError = '';
+    this.imageUploadSuccess = '';
+
+    this.productService
+      .uploadProductImage(product.id, file)
+      .pipe(
+        timeout({ first: 15000 }),
+        finalize(() => {
+          this.uploadingProductImage = false;
+          this.changeDetectorRef.markForCheck();
+        })
+      )
+      .subscribe({
+        next: uploadedUrl => {
+          this.mediaService.invalidate(product.imageUrl);
+          const nextImageUrl = uploadedUrl ?? product.imageUrl ?? null;
+          this.selectedProduct = {
+            ...product,
+            imageUrl: nextImageUrl
+          };
+          this.products = this.products.map(item =>
+            item.id === product.id
+              ? { ...item, imageUrl: nextImageUrl }
+              : item
+          );
+          this.viewImageFile = null;
+          this.imageUploadSuccess = 'Product image saved successfully.';
+          this.loadProducts();
+          this.changeDetectorRef.markForCheck();
+        },
+        error: error => {
+          this.imageUploadError =
+            error?.name === 'TimeoutError'
+              ? 'Image upload timed out. Please try again.'
+              : error?.error?.message ||
+                error?.error?.error ||
+                'Unable to upload product image. Please try again.';
+          this.changeDetectorRef.markForCheck();
+        }
+      });
   }
 
   updateProductApproval(

@@ -1119,6 +1119,12 @@ tbody tr:hover {
   white-space: nowrap;
 }
 
+.inventory-image-section .image-upload-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
 
 /* =========================================================
    MODAL SCROLLBAR

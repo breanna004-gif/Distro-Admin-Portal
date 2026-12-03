@@ -129,4 +129,34 @@ describe('ProductService categories', () => {
       active: true
     });
   });
+
+  it('maps imageUrl from backend products and uploads product images', () => {
+    let productImageUrl: string | null | undefined;
+
+    service.getProduct('product-2').subscribe(product => {
+      productImageUrl = product.imageUrl;
+    });
+
+    const getReq = httpTesting.expectOne('/api/v1/products/product-2');
+    getReq.flush({
+      id: 'product-2',
+      name: 'Steel Rod',
+      sku: 'STL-002',
+      category: 'Construction',
+      imageUrl: '/api/v1/files/steel.png'
+    });
+    expect(productImageUrl).toBe('/api/v1/files/steel.png');
+
+    const file = new File(['img'], 'steel.png', { type: 'image/png' });
+    let uploaded: string | null | undefined;
+    service.uploadProductImage('product-2', file).subscribe(url => {
+      uploaded = url;
+    });
+
+    const uploadReq = httpTesting.expectOne('/api/v1/products/product-2/image');
+    expect(uploadReq.request.method).toBe('POST');
+    expect(uploadReq.request.body instanceof FormData).toBe(true);
+    uploadReq.flush({ imageUrl: '/api/v1/files/steel-new.png' });
+    expect(uploaded).toBe('/api/v1/files/steel-new.png');
+  });
 });

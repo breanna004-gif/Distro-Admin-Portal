@@ -14,6 +14,9 @@ export interface AuditLog {
   userAgent?: string;
   status: 'SUCCESS' | 'FAILED' | 'UNKNOWN';
   createdAt?: string;
+  metadata?: Record<string, unknown> | null;
+  rawJson?: string;
+  changes?: { field: string; before?: unknown; after?: unknown }[];
 }
 
 // Exact structure returned by the Spring Boot backend.

@@ -83,4 +83,34 @@ describe('InventoryService', () => {
       'unsupported collection response'
     );
   });
+
+  it('maps imageUrl on inventory items and uploads inventory images', () => {
+    let imageUrl: string | null | undefined;
+
+    service.getInventoryItem('stock-9').subscribe(item => {
+      imageUrl = item.imageUrl;
+    });
+
+    const getReq = httpTesting.expectOne('/api/admin/stock/stock-9');
+    getReq.flush({
+      id: 'stock-9',
+      name: 'Maize Flour',
+      sku: 'MF-09',
+      quantityOnHand: 25,
+      imageUrl: '/api/v1/files/maize.png'
+    });
+    expect(imageUrl).toBe('/api/v1/files/maize.png');
+
+    const file = new File(['img'], 'maize.png', { type: 'image/png' });
+    let uploaded: string | null | undefined;
+    service.uploadInventoryImage('stock-9', file).subscribe(url => {
+      uploaded = url;
+    });
+
+    const uploadReq = httpTesting.expectOne('/api/admin/stock/stock-9/image');
+    expect(uploadReq.request.method).toBe('POST');
+    expect(uploadReq.request.body instanceof FormData).toBe(true);
+    uploadReq.flush({ imageUrl: '/api/v1/files/maize-v2.png' });
+    expect(uploaded).toBe('/api/v1/files/maize-v2.png');
+  });
 });

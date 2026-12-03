@@ -1,14 +1,16 @@
 
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
+import { finalize, timeout } from 'rxjs';
 import {
   Driver,
   DriverStatus,
   DriverOnboardingStatus
 } from '../../models/driver.model';
 import { DriverManagementService } from '../../services/driver-management.service';
+import { MediaService } from '../../services/media.service';
 
 @Component({
   selector: 'app-drivers',
@@ -17,11 +19,17 @@ import { DriverManagementService } from '../../services/driver-management.servic
   templateUrl: './drivers.html',
   styleUrl: './drivers.css'
 })
-export class Drivers {
+export class Drivers implements OnInit {
   private readonly driverService = inject(DriverManagementService);
+  private readonly media = inject(MediaService);
+  private readonly cdr = inject(ChangeDetectorRef);
+  photoPreview = '';
+  photoError = '';
+  photoUploading = false;
 
   drivers: Driver[] = [];
   searchTerm = '';
+  loading = false;
 
   showRegistrationForm = false;
   selectedDriver: Driver | null = null;
@@ -34,7 +42,7 @@ export class Drivers {
 
   form = this.emptyForm();
 
-  constructor() {
+  ngOnInit(): void {
     this.refreshDrivers();
   }
 
@@ -46,19 +54,55 @@ export class Drivers {
       licenceNumber: '',
       licenceExpiry: '',
       nationalId: '',
-      notes: ''
+      notes: '',
+      photo: null as File | null
     };
   }
 
+  onRegistrationPhoto(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    if (!file) {
+      this.form.photo = null;
+      return;
+    }
+    const invalid = this.media.validateImageFile(file);
+    if (invalid || file.type === 'image/gif') {
+      this.errorMessage = file.type === 'image/gif'
+        ? 'Select a PNG, JPEG, or WebP image up to 5 MB.'
+        : invalid ?? 'Select a PNG, JPEG, or WebP image up to 5 MB.';
+      this.form.photo = null;
+      return;
+    }
+    this.form.photo = file;
+    this.errorMessage = '';
+  }
+
   refreshDrivers(): void {
-    this.driverService.getDrivers().subscribe({
-      next: drivers => {
-        this.drivers = drivers;
-      },
-      error: () => {
-        this.errorMessage = 'Unable to load drivers. Please try again.';
-      }
-    });
+    this.loading = true;
+    this.driverService
+      .getDrivers()
+      .pipe(
+        timeout({ first: 12000 }),
+        finalize(() => {
+          this.loading = false;
+          this.cdr.markForCheck();
+        })
+      )
+      .subscribe({
+        next: drivers => {
+          this.drivers = drivers;
+          this.cdr.markForCheck();
+        },
+        error: error => {
+          this.errorMessage =
+            error?.name === 'TimeoutError'
+              ? 'Loading drivers took too long. Please try again.'
+              : 'Unable to load drivers. Please try again.';
+          this.cdr.markForCheck();
+        }
+      });
   }
 
   get filteredDrivers(): Driver[] {
@@ -122,17 +166,36 @@ export class Drivers {
       })
       .subscribe({
         next: createdDriver => {
-          this.refreshDrivers();
-          this.showRegistrationForm = false;
-          this.form = this.emptyForm();
-          this.onboardingResult = createdDriver;
-          this.successMessage = 'Driver registered successfully.';
+          const photo = this.form.photo;
+          const finish = (driver: Driver) => {
+            this.refreshDrivers();
+            this.showRegistrationForm = false;
+            this.form = this.emptyForm();
+            this.onboardingResult = driver;
+            this.successMessage = photo
+              ? 'Driver registered and photo saved.'
+              : 'Driver registered successfully.';
+            this.cdr.markForCheck();
+          };
+          if (!photo) {
+            finish(createdDriver);
+            return;
+          }
+          this.driverService.uploadAvatar(createdDriver.id, photo).subscribe({
+            next: avatarUrl => finish({ ...createdDriver, avatarUrl: avatarUrl ?? undefined }),
+            error: error => {
+              finish(createdDriver);
+              this.errorMessage = this.getApiErrorMessage(error, 'The driver was registered, but the photo was not saved.');
+              this.cdr.markForCheck();
+            }
+          });
         },
         error: error => {
           this.errorMessage = this.getApiErrorMessage(
             error,
             'Unable to register this driver.'
           );
+          this.cdr.markForCheck();
         }
       });
   }
@@ -153,12 +216,14 @@ export class Drivers {
           : this.selectedDriver;
         this.onboardingResult = updated;
         this.successMessage = 'Invitation resent successfully.';
+        this.cdr.markForCheck();
       },
       error: error => {
         this.errorMessage = this.getApiErrorMessage(
           error,
           'Unable to resend this driver invitation.'
         );
+        this.cdr.markForCheck();
       }
     });
   }
@@ -175,12 +240,14 @@ export class Drivers {
           : this.selectedDriver;
         this.successMessage = `A new temporary password was sent to ${driver.email}. Approval was not repeated.`;
         this.errorMessage = '';
+        this.cdr.markForCheck();
       },
       error: error => {
         this.errorMessage = this.getApiErrorMessage(
           error,
           'Unable to send the driver sign-in email.'
         );
+        this.cdr.markForCheck();
       }
     });
   }
@@ -199,6 +266,8 @@ export class Drivers {
         if (this.selectedDriver?.id === driver.id) {
           this.selectedDriver = details;
           this.loadingDriverDetails = false;
+          this.loadPhoto(details.avatarUrl);
+          this.cdr.markForCheck();
         }
       },
       error: error => {
@@ -209,6 +278,7 @@ export class Drivers {
             'Unable to load complete driver details. Showing available directory information.'
           );
           this.loadingDriverDetails = false;
+          this.cdr.markForCheck();
         }
       }
     });
@@ -218,6 +288,46 @@ export class Drivers {
     this.selectedDriver = null;
     this.loadingDriverDetails = false;
     this.driverDetailsError = '';
+    this.photoPreview = '';
+    this.photoError = '';
+  }
+
+  onDriverPhoto(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    const driver = this.selectedDriver;
+    input.value = '';
+    if (!file || !driver) {
+      return;
+    }
+    const invalid = this.media.validateImageFile(file);
+    if (invalid || file.type === 'image/gif') {
+      this.photoError = 'Select a PNG, JPEG, or WebP image up to 5 MB.';
+      return;
+    }
+    this.photoUploading = true;
+    this.photoError = '';
+    this.driverService.uploadAvatar(driver.id, file).subscribe({
+      next: avatarUrl => {
+        this.photoUploading = false;
+        this.selectedDriver = { ...driver, avatarUrl: avatarUrl ?? driver.avatarUrl };
+        this.loadPhoto(avatarUrl);
+        this.successMessage = 'Driver photo saved.';
+      },
+      error: error => {
+        this.photoUploading = false;
+        this.photoError = this.getApiErrorMessage(error, 'The photo could not be saved.');
+      }
+    });
+  }
+
+  private loadPhoto(path?: string | null): void {
+    if (path) {
+      this.media.invalidate(path);
+    }
+    this.media.resolveImageUrl(path).subscribe(url => {
+      this.photoPreview = url;
+    });
   }
 
   approveDriver(driver: Driver): void {
@@ -235,12 +345,14 @@ export class Drivers {
           ? `${driver.fullName}'s profile change was approved.`
           : `${driver.fullName}'s profile change was rejected.`;
         this.errorMessage = '';
+        this.cdr.markForCheck();
       },
       error: error => {
         this.errorMessage = this.getApiErrorMessage(
           error,
           'Unable to review this profile change.'
         );
+        this.cdr.markForCheck();
       }
     });
   }
@@ -262,12 +374,14 @@ export class Drivers {
           : this.selectedDriver;
         this.successMessage = `${driver.fullName} has been reactivated.`;
         this.errorMessage = '';
+        this.cdr.markForCheck();
       },
       error: error => {
         this.errorMessage = this.getApiErrorMessage(
           error,
           'Unable to update this driver.'
         );
+        this.cdr.markForCheck();
       }
     });
   }
@@ -286,12 +400,14 @@ export class Drivers {
           ? `${driver.fullName} has been approved. A temporary password was sent to their email.`
           : `${driver.fullName} has been ${action}.`;
         this.errorMessage = '';
+        this.cdr.markForCheck();
       },
       error: error => {
         this.errorMessage = this.getApiErrorMessage(
           error,
           'Unable to update this driver.'
         );
+        this.cdr.markForCheck();
       }
     });
   }

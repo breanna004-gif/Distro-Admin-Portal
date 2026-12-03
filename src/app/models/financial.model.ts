@@ -46,11 +46,21 @@ export interface SettlementBatch {
   executedAt?: string;
 }
 
+export interface JournalLine {
+  accountType?: string;
+  direction?: string;
+  amount?: number | string;
+  description?: string;
+  organizationId?: string | null;
+}
+
 export interface JournalEntry {
   id: string;
   entryNumber?: string;
   transactionReference?: string;
   entryType?: string;
+  sourceType?: string;
+  eventType?: string;
   amount: number;
   currency: string;
   debitAccount?: string;
@@ -58,6 +68,7 @@ export interface JournalEntry {
   description?: string;
   status?: string;
   createdAt?: string;
+  entries?: JournalLine[];
 }
 
 export interface Dispute {

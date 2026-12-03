@@ -37,6 +37,12 @@
     </div>
   }
 
+  @if (imageNotice) {
+    <div class="modal-error" role="status">
+      {{ imageNotice }}
+    </div>
+  }
+
 
   <!-- KPI CARDS -->
   <div class="stats-grid">
@@ -231,9 +237,12 @@
                 <td>
                   <div class="product-cell">
 
-                    <div class="product-avatar">
-                      {{ item.productName?.charAt(0) || '?' }}
-                    </div>
+                    <app-media-thumb
+                      [src]="item.imageUrl"
+                      [alt]="item.productName"
+                      [fallbackText]="item.productName.charAt(0) || '?'"
+                      size="sm"
+                    />
 
                     <div class="product-details">
 
@@ -501,7 +510,7 @@
             name="organizationName"
             [(ngModel)]="newInventory.organizationName"
             placeholder="Enter organization"
-            [disabled]="savingInventory"
+            [disabled]="savingInventory || (!isPlatformAdmin && !!currentUserOrganizationName)"
           />
 
         </div>
@@ -616,6 +625,19 @@
 
           </div>
 
+        </div>
+
+
+        <!-- Product Image -->
+        <div class="form-group">
+          <app-image-picker
+            label="Product Image"
+            hint="PNG, JPG, WEBP, or GIF up to 5 MB (optional)"
+            [selectedFile]="selectedImageFile"
+            [fallbackText]="newInventory.productName || 'I'"
+            [disabled]="savingInventory"
+            (fileChange)="selectedImageFile = $event"
+          />
         </div>
 
 
@@ -737,9 +759,12 @@
           <!-- Product Summary -->
           <div class="inventory-profile">
 
-            <div class="large-product-avatar">
-              {{ selectedInventory.productName?.charAt(0) || '?' }}
-            </div>
+            <app-media-thumb
+              [src]="selectedInventory.imageUrl"
+              [alt]="selectedInventory.productName"
+              [fallbackText]="selectedInventory.productName.charAt(0) || '?'"
+              size="lg"
+            />
 
             <div>
 
@@ -912,6 +937,45 @@
 
             </div>
 
+          </div>
+
+          <div class="details-section inventory-image-section">
+            <h4>Product Image</h4>
+
+            <app-image-picker
+              [compact]="true"
+              label=""
+              [existingUrl]="selectedInventory.imageUrl"
+              [selectedFile]="viewImageFile"
+              [fallbackText]="selectedInventory.productName.charAt(0) || '?'"
+              [uploading]="uploadingInventoryImage"
+              (fileChange)="viewImageFile = $event; imageUploadError = ''; imageUploadSuccess = ''"
+            />
+
+            @if (imageUploadError) {
+              <div class="inventory-action-message error">
+                {{ imageUploadError }}
+              </div>
+            }
+
+            @if (imageUploadSuccess) {
+              <div class="inventory-action-message success">
+                {{ imageUploadSuccess }}
+              </div>
+            }
+
+            @if (viewImageFile) {
+              <div class="image-upload-actions">
+                <button
+                  type="button"
+                  class="save-button"
+                  [disabled]="uploadingInventoryImage"
+                  (click)="uploadSelectedInventoryImage()"
+                >
+                  {{ uploadingInventoryImage ? 'Uploading...' : 'Save Image' }}
+                </button>
+              </div>
+            }
           </div>
 
         </div>

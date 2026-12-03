@@ -236,7 +236,16 @@
             </td>
           </tr>
 
-          <tr *ngIf="filteredDrivers.length === 0">
+          <tr *ngIf="loading && filteredDrivers.length === 0">
+            <td colspan="6">
+              <div class="empty-state">
+                <strong>Loading drivers...</strong>
+                <p>Fetching driver directory from the server.</p>
+              </div>
+            </td>
+          </tr>
+
+          <tr *ngIf="!loading && filteredDrivers.length === 0">
             <td colspan="6">
               <div class="empty-state">
                 <strong>No drivers found</strong>
@@ -313,6 +322,12 @@
           </label>
 
           <label class="form-field">
+            <span>Profile photo</span>
+            <input type="file" accept="image/png,image/jpeg,image/webp" (change)="onRegistrationPhoto($event)" />
+            <small>{{ form.photo ? form.photo.name : 'Optional. PNG, JPEG, or WebP up to 5 MB.' }}</small>
+          </label>
+
+          <label class="form-field">
             <span>Internal notes</span>
             <textarea name="notes" [(ngModel)]="form.notes" rows="3"
               placeholder="Optional notes for the reviewing administrator"></textarea>
@@ -361,6 +376,17 @@
       <p *ngIf="driverDetailsError" class="detail-load-message" role="alert">
         {{ driverDetailsError }}
       </p>
+
+      <section class="detail-section">
+        <h3>Profile photo</h3>
+        <img *ngIf="photoPreview" [src]="photoPreview" alt="" class="driver-photo" />
+        <p class="muted-copy">Customers see this photo on their order. The driver cannot replace it.</p>
+        <label class="secondary-button photo-upload">
+          {{ photoUploading ? 'Saving…' : 'Upload photo' }}
+          <input type="file" accept="image/png,image/jpeg,image/webp" (change)="onDriverPhoto($event)" [disabled]="photoUploading" />
+        </label>
+        <p *ngIf="photoError" class="detail-load-message" role="alert">{{ photoError }}</p>
+      </section>
 
       <section class="detail-section">
         <h3>Contact information</h3>

@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, map } from 'rxjs';
+import { Observable, map, of, switchMap } from 'rxjs';
 
 import {
   User,
@@ -18,16 +18,19 @@ interface BackendUserResponse {
   organizationId?: string | null;
   organizationName?: string | null;
   organizationType?: string | null;
+  organizationtype?: string | null;
   invitationStatus?: string | null;
   otpDeliveryStatus?: string | null;
   activationLinkDeliveryStatus?: string | null;
   invitationSentAt?: string | null;
   phoneVerified: boolean;
+  avatarUrl?: string | null;
 }
 
-interface BackendUsersPageResponse {
+interface BackendUsersPage {
   content: BackendUserResponse[];
   totalElements?: number;
+  totalPages?: number;
 }
 
 @Injectable({
@@ -48,42 +51,49 @@ export class UsersService {
       status: user.status ?? 'PENDING',
       organizationId: user.organizationId ?? undefined,
       organizationName: user.organizationName ?? undefined,
-      organizationType: user.organizationType ?? undefined,
+      organizationType: user.organizationType ?? user.organizationtype ?? undefined,
       invitationStatus: user.invitationStatus ?? undefined,
       otpDeliveryStatus: user.otpDeliveryStatus ?? undefined,
       activationLinkDeliveryStatus:
         user.activationLinkDeliveryStatus ?? undefined,
       invitationSentAt: user.invitationSentAt ?? undefined,
-      phoneVerified: user.phoneVerified
+      phoneVerified: user.phoneVerified,
+      avatarUrl: user.avatarUrl ?? undefined
     };
   }
 
-  getUsers(
-    page: number = 0,
-    size: number = 20,
-    search: string = ''
-  ): Observable<User[]> {
-    return this.http
-      .get<BackendUserResponse[] | BackendUsersPageResponse>(this.apiUrl)
-      .pipe(
-        map(response => {
-          const users = Array.isArray(response)
-            ? response
-            : response.content;
+  getUsers(): Observable<User[]> {
+    return this.fetchUsersPage(0, []);
+  }
 
-          return users.map(user => this.mapUser(user));
+  private fetchUsersPage(page: number, collected: User[]): Observable<User[]> {
+    const params = new HttpParams().set('page', String(page)).set('size', '100');
+    return this.http
+      .get<BackendUserResponse[] | BackendUsersPage>(this.apiUrl, { params })
+      .pipe(
+        switchMap(response => {
+          if (Array.isArray(response)) {
+            return of(response.map(user => this.mapUser(user)));
+          }
+          const users = collected.concat((response.content ?? []).map(user => this.mapUser(user)));
+          const totalPages = response.totalPages ?? 1;
+          if (page + 1 < totalPages) {
+            return this.fetchUsersPage(page + 1, users);
+          }
+          return of(users);
         })
       );
   }
 
   getUserCount(): Observable<number> {
+    const params = new HttpParams().set('page', '0').set('size', '1');
     return this.http
-      .get<BackendUserResponse[] | BackendUsersPageResponse>(this.apiUrl)
+      .get<BackendUserResponse[] | BackendUsersPage>(this.apiUrl, { params })
       .pipe(
         map(response =>
           Array.isArray(response)
             ? response.length
-            : response.totalElements ?? response.content.length
+            : response.totalElements ?? response.content?.length ?? 0
         )
       );
   }
@@ -96,7 +106,7 @@ export class UsersService {
     const params = new HttpParams().set('organizationId', organizationId);
 
     return this.http
-      .get<BackendUserResponse[] | BackendUsersPageResponse>(
+      .get<BackendUserResponse[] | BackendUsersPage>(
         this.apiUrl,
         { params }
       )
@@ -149,5 +159,13 @@ export class UsersService {
 
   suspendUser(userId: string): Observable<User> {
     return this.updateUserStatus(userId, 'SUSPENDED');
+  }
+
+  uploadAvatar(userId: string, file: File): Observable<string | null> {
+    const body = new FormData();
+    body.append('avatar', file);
+    return this.http
+      .post<{ avatarUrl?: string | null }>(`${this.apiUrl}/${userId}/avatar`, body)
+      .pipe(map(response => response.avatarUrl ?? null));
   }
 }

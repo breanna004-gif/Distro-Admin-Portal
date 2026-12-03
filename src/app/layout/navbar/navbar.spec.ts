@@ -48,6 +48,15 @@ describe('Navbar', () => {
         ?.textContent.trim()
     ).toBe('4');
 
+    const toggleSpy = vi.fn();
+    fixture.componentInstance.toggleSidebar.subscribe(toggleSpy);
+    const menuButton = fixture.nativeElement.querySelector(
+      '.menu-toggle-button'
+    ) as HTMLButtonElement;
+    expect(menuButton).toBeTruthy();
+    menuButton.click();
+    expect(toggleSpy).toHaveBeenCalledTimes(1);
+
     fixture.destroy();
   });
 });
