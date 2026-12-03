@@ -15,6 +15,7 @@ import { FleetManagementService } from '../../services/fleet-management.service'
 import { ShipmentManagementService } from '../../services/shipment-management.service';
 import { DriverManagementService } from '../../services/driver-management.service';
 import { AuthService } from '../../services/auth';
+import { ActivatedRoute } from '@angular/router';
 
 @Component({
   selector: 'app-trip-management',
@@ -49,6 +50,8 @@ export class TripManagement implements OnInit {
   };
 
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly route = inject(ActivatedRoute);
+  private tripIdToOpen = '';
 
   constructor(
     private tripService: TripManagementService,
@@ -63,6 +66,10 @@ export class TripManagement implements OnInit {
   }
 
   ngOnInit(): void {
+    this.route.queryParamMap.subscribe(params => {
+      this.tripIdToOpen = params.get('tripId') ?? '';
+      this.openRequestedTrip();
+    });
     this.loadTrips();
     this.loadResources();
   }
@@ -85,6 +92,7 @@ export class TripManagement implements OnInit {
             this.selectedTrip =
               this.trips.find(trip => trip.id === this.selectedTrip?.id) ?? null;
           }
+          this.openRequestedTrip();
           this.cdr.markForCheck();
         },
         error: error => {
@@ -515,6 +523,12 @@ export class TripManagement implements OnInit {
     );
   }
 
+  private openRequestedTrip(): void {
+    if (!this.tripIdToOpen) return;
+    const trip = this.trips.find(item => item.id === this.tripIdToOpen);
+    if (trip) this.openDetails(trip);
+  }
+
   openDetails(trip: Trip): void {
     this.selectedTrip = this.enrichTrips([trip])[0];
     this.replacementDriverId = trip.driverId;
@@ -727,7 +741,7 @@ export class TripManagement implements OnInit {
         };
         this.trips = this.trips.map(item => item.id === trip.id ? { ...item, ...saved } : item);
         this.selectedTrip = { ...trip, ...saved };
-        this.feedbackMessage = 'MyDistro vehicle assigned. The customer order shows this vehicle with the driver.';
+        this.feedbackMessage = 'Vehicle assigned and the trip dispatched. The customer and the driver can see it.';
         this.loadTrips();
       },
       error: (error: HttpErrorResponse) => {
