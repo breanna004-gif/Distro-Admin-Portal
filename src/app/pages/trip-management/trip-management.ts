@@ -32,6 +32,7 @@ export class TripManagement implements OnInit {
   searchTerm = '';
   loading = false;
   loadingResources = false;
+  replacementVehicleId = '';
   selectedTrip: Trip | null = null;
   showCreateForm = false;
   feedbackMessage = '';
@@ -705,6 +706,37 @@ export class TripManagement implements OnInit {
         ...stop,
         sequence: index + 1
       }));
+  }
+
+  assignPlatformVehicle(trip: Trip): void {
+    if (!trip.driverId) {
+      this.feedbackMessage = 'The distributor hires the driver before a vehicle is assigned.';
+      return;
+    }
+    if (!this.replacementVehicleId) {
+      this.feedbackMessage = 'Select the MyDistro vehicle for this hired driver.';
+      return;
+    }
+    this.tripService.assignDriver(trip.id, trip.driverId, this.replacementVehicleId).subscribe({
+      next: updated => {
+        const vehicle = this.vehicles.find(item => item.id === this.replacementVehicleId);
+        const saved = {
+          ...updated,
+          vehicleId: this.replacementVehicleId,
+          vehicleRegistration: vehicle?.registrationNumber || updated.vehicleRegistration
+        };
+        this.trips = this.trips.map(item => item.id === trip.id ? { ...item, ...saved } : item);
+        this.selectedTrip = { ...trip, ...saved };
+        this.feedbackMessage = 'MyDistro vehicle assigned. The customer order shows this vehicle with the driver.';
+        this.loadTrips();
+      },
+      error: (error: HttpErrorResponse) => {
+        const message = error.error?.message;
+        this.feedbackMessage = typeof message === 'string' && message.trim()
+          ? message
+          : 'Unable to assign the vehicle.';
+      }
+    });
   }
 
   reassignDriver(trip: Trip): void {
