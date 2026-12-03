@@ -23,6 +23,7 @@ import {
   UserStatus
 } from '../../models/user.model';
 import { AuthService } from '../../services/auth';
+import { MediaService } from '../../services/media.service';
 import { DriverManagementService } from '../../services/driver-management.service';
 import { Driver, DriverStatus } from '../../models/driver.model';
 
@@ -47,6 +48,11 @@ export class Users implements OnInit {
   private driverService = inject(DriverManagementService);
   private changeDetectorRef = inject(ChangeDetectorRef);
   private authService = inject(AuthService);
+  private media = inject(MediaService);
+
+  avatarPreviews: Record<string, string> = {};
+  photoUploading = false;
+  photoError = '';
 
 
   // ============================================================
@@ -236,6 +242,7 @@ export class Users implements OnInit {
         next: (users) => {
 
           this.allUsers = users;
+          this.loadAvatarPreviews(users);
 
           this.applyFilters();
 
@@ -506,6 +513,8 @@ export class Users implements OnInit {
         next: (user) => {
 
           this.selectedUser = user;
+          this.photoError = '';
+          this.loadAvatarPreviews([user]);
           this.selectedDriver = null;
           this.driverActionMessage = '';
           this.loadingUser = false;
@@ -555,7 +564,62 @@ export class Users implements OnInit {
     this.approvingDriver = false;
 
     this.viewUserError = '';
+    this.photoError = '';
+    this.photoUploading = false;
 
+  }
+
+  onUserPhoto(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    const user = this.selectedUser;
+    input.value = '';
+    if (!file || !user || user.role === 'SUPER_ADMIN') {
+      return;
+    }
+    const invalid = this.media.validateImageFile(file);
+    if (invalid || file.type === 'image/gif') {
+      this.photoError = invalid ?? 'Select a PNG, JPEG, or WebP image up to 5 MB.';
+      return;
+    }
+    this.photoUploading = true;
+    this.photoError = '';
+    this.usersService.uploadAvatar(user.id, file).subscribe({
+      next: avatarUrl => {
+        this.photoUploading = false;
+        const nextUrl = avatarUrl ?? user.avatarUrl;
+        this.selectedUser = { ...user, avatarUrl: nextUrl };
+        this.replaceUser(this.selectedUser);
+        if (user.avatarUrl) {
+          this.media.invalidate(user.avatarUrl);
+        }
+        this.media.resolveImageUrl(nextUrl).subscribe(url => {
+          if (url) {
+            this.avatarPreviews[user.id] = url;
+          }
+          this.changeDetectorRef.markForCheck();
+        });
+      },
+      error: error => {
+        this.photoUploading = false;
+        this.photoError = error?.error?.message || 'The photo could not be saved.';
+        this.changeDetectorRef.markForCheck();
+      }
+    });
+  }
+
+  private loadAvatarPreviews(users: User[]): void {
+    for (const user of users) {
+      if (!user.avatarUrl || this.avatarPreviews[user.id]) {
+        continue;
+      }
+      this.media.resolveImageUrl(user.avatarUrl).subscribe(url => {
+        if (url) {
+          this.avatarPreviews[user.id] = url;
+          this.changeDetectorRef.markForCheck();
+        }
+      });
+    }
   }
 
 

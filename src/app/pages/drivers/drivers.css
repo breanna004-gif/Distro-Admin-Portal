@@ -313,15 +313,19 @@ tbody tr:hover td {
 }
 
 .driver-photo {
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
+  width: 96px;
+  height: 96px;
   object-fit: cover;
-  margin-bottom: 8px;
+  border-radius: 12px;
 }
 
 .photo-upload input {
   display: none;
+}
+
+.muted-copy {
+  color: var(--text-muted, #667085);
+  font-size: 13px;
 }
 
 .driver-avatar {

@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { User } from '../../models/user.model';
 import { UsersService } from '../../services/users';
 import { AuthService } from '../../services/auth';
+import { MediaService } from '../../services/media.service';
 import { Users } from './users';
 
 describe('Users', () => {
@@ -57,6 +58,14 @@ describe('Users', () => {
         {
           provide: AuthService,
           useValue: { isPlatformAdmin: () => platformAdmin }
+        },
+        {
+          provide: MediaService,
+          useValue: {
+            validateImageFile: () => null,
+            resolveImageUrl: () => of(''),
+            invalidate: () => undefined
+          }
         }
       ]
     });
