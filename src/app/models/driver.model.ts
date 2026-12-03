@@ -62,5 +62,4 @@ export interface Driver {
   notes: string;
   authorizations: DriverCompanyAuthorization[];
   onboarding: DriverOnboarding;
-  avatarUrl?: string;
 }
