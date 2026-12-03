@@ -896,6 +896,18 @@
           </div>
 
 
+          @if (selectedNotification.referenceType === 'HIRED_DRIVER_TRIP' && selectedNotification.referenceId) {
+            <div class="read-action-box">
+              <div>
+                <strong>Assign a vehicle</strong>
+                <p>Open this hired trip and choose an active vehicle. Saving the vehicle dispatches the driver.</p>
+              </div>
+              <button type="button" class="mark-read-button" (click)="openHiredTrip(selectedNotification)">
+                Assign vehicle
+              </button>
+            </div>
+          }
+
           <!-- Mark as read -->
 
           @if (selectedNotification.status === 'UNREAD') {

@@ -55,6 +55,7 @@ export interface Driver {
   pendingFullName?: string;
   pendingPhoneNumber?: string;
   pendingLicenseNumber?: string;
+  avatarUrl?: string;
   nationalId: string;
   status: DriverStatus;
   createdAt: string;

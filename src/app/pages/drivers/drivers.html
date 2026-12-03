@@ -236,7 +236,16 @@
             </td>
           </tr>
 
-          <tr *ngIf="filteredDrivers.length === 0">
+          <tr *ngIf="loading && filteredDrivers.length === 0">
+            <td colspan="6">
+              <div class="empty-state">
+                <strong>Loading drivers...</strong>
+                <p>Fetching driver directory from the server.</p>
+              </div>
+            </td>
+          </tr>
+
+          <tr *ngIf="!loading && filteredDrivers.length === 0">
             <td colspan="6">
               <div class="empty-state">
                 <strong>No drivers found</strong>

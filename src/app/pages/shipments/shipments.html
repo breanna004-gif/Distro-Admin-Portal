@@ -121,7 +121,15 @@
               </button>
             </td>
           </tr>
-          <tr *ngIf="filteredShipments.length === 0">
+          <tr *ngIf="loading && filteredShipments.length === 0">
+            <td colspan="7">
+              <div class="empty-state">
+                <strong>Loading shipments...</strong>
+                <p>Fetching cargo requests from the server.</p>
+              </div>
+            </td>
+          </tr>
+          <tr *ngIf="!loading && filteredShipments.length === 0">
             <td colspan="7">
               <div class="empty-state">
                 <strong>No shipments found</strong>

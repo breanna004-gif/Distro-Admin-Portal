@@ -118,7 +118,15 @@
               </button>
             </td>
           </tr>
-          <tr *ngIf="filteredVehicles.length === 0">
+          <tr *ngIf="loading && filteredVehicles.length === 0">
+            <td colspan="6">
+              <div class="empty-state">
+                <strong>Loading vehicles...</strong>
+                <p>Fetching fleet directory from the server.</p>
+              </div>
+            </td>
+          </tr>
+          <tr *ngIf="!loading && filteredVehicles.length === 0">
             <td colspan="6">
               <div class="empty-state">
                 <strong>No vehicles found</strong>

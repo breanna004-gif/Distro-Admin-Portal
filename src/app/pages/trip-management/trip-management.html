@@ -172,8 +172,14 @@
 
     <ng-template #emptyTrips>
       <div class="empty-state">
-        <h3>No trips found</h3>
-        <p>Try changing your search or status filter, or create a trip.</p>
+        <ng-container *ngIf="loading; else noTrips">
+          <h3>Loading trips...</h3>
+          <p>Fetching trip register from the server.</p>
+        </ng-container>
+        <ng-template #noTrips>
+          <h3>No trips found</h3>
+          <p>Try changing your search or status filter, or create a trip.</p>
+        </ng-template>
       </div>
     </ng-template>
   </section>
@@ -483,6 +489,35 @@
             class="secondary-button"
             (click)="reassignDriver(selected)"
           >Save driver</button>
+        </section>
+
+        <section
+          class="detail-section"
+          *ngIf="isSuperAdmin && ['SCHEDULED', 'PLANNED', 'DISPATCHED', 'IN_TRANSIT'].includes(selected.status)"
+        >
+          <h3>MyDistro vehicle</h3>
+          <label class="form-field">
+            <span>Vehicle for a hired driver</span>
+            <select
+              [ngModel]="replacementVehicleId"
+              (ngModelChange)="replacementVehicleId = $event"
+              name="replacementVehicleId"
+            >
+              <option value="">Select vehicle</option>
+              <option *ngFor="let vehicle of availableVehicles" [value]="vehicle.id">
+                {{ vehicle.registrationNumber }} — {{ vehicle.make }} {{ vehicle.model }}
+              </option>
+            </select>
+          </label>
+          <button
+            type="button"
+            class="secondary-button"
+            (click)="assignPlatformVehicle(selected)"
+          >Assign vehicle</button>
+          <p class="muted">
+            When a distributor hires a MyDistro driver, assign an active vehicle here.
+            Saving it dispatches the trip. The customer and the driver then see it.
+          </p>
         </section>
 
         <section class="detail-section">
