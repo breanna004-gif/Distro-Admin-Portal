@@ -491,6 +491,35 @@
           >Save driver</button>
         </section>
 
+        <section
+          class="detail-section"
+          *ngIf="isSuperAdmin && ['SCHEDULED', 'PLANNED', 'DISPATCHED', 'IN_TRANSIT'].includes(selected.status)"
+        >
+          <h3>MyDistro vehicle</h3>
+          <label class="form-field">
+            <span>Vehicle for a hired driver</span>
+            <select
+              [ngModel]="replacementVehicleId"
+              (ngModelChange)="replacementVehicleId = $event"
+              name="replacementVehicleId"
+            >
+              <option value="">Select vehicle</option>
+              <option *ngFor="let vehicle of availableVehicles" [value]="vehicle.id">
+                {{ vehicle.registrationNumber }} — {{ vehicle.make }} {{ vehicle.model }}
+              </option>
+            </select>
+          </label>
+          <button
+            type="button"
+            class="secondary-button"
+            (click)="assignPlatformVehicle(selected)"
+          >Assign vehicle</button>
+          <p class="muted">
+            When a distributor hires a MyDistro driver, assign the vehicle here.
+            The customer app shows that driver and vehicle on the order.
+          </p>
+        </section>
+
         <section class="detail-section">
           <h3>Update trip status</h3>
           <div class="status-actions">
