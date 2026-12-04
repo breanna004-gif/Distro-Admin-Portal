@@ -63,6 +63,33 @@ export class FinancialOperationsService {
     return params;
   }
 
+  getPlatformWallet(): Observable<{
+    collected: number;
+    distributorPayable: number;
+    manufacturerPayable: number;
+    platformRevenue: number;
+    heldForDelivery: number;
+    currency: string;
+  }> {
+    return this.http.get<{
+      collected?: number | string;
+      distributorPayable?: number | string;
+      manufacturerPayable?: number | string;
+      platformRevenue?: number | string;
+      heldForDelivery?: number | string;
+      currency?: string;
+    }>(`${this.base}/wallet`).pipe(
+      map(row => ({
+        collected: Number(row.collected ?? 0),
+        distributorPayable: Number(row.distributorPayable ?? 0),
+        manufacturerPayable: Number(row.manufacturerPayable ?? 0),
+        platformRevenue: Number(row.platformRevenue ?? 0),
+        heldForDelivery: Number(row.heldForDelivery ?? 0),
+        currency: row.currency || 'KES'
+      }))
+    );
+  }
+
   getCustomerWallet(): Observable<{ collected: number; platformFee: number; distributorPayable: number; currency: string }> {
     return this.http.get<{
       collected?: number | string;

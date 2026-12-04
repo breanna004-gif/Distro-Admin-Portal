@@ -277,21 +277,29 @@
   <div *ngIf="!loading && activeTab === 'ledger'" class="tab-content">
     <section class="wallet-grid" aria-label="Wallet">
       <article class="wallet-card">
-        <p>Paid so far</p>
+        <p>Collected</p>
         <strong>{{ walletCurrency }} {{ walletCollected | number:'1.2-2' }}</strong>
-        <span>Customer payments already collected.</span>
+        <span>Payments received by MyDistro, including manufacturer checkout.</span>
       </article>
       <article class="wallet-card">
-        <p>Distributor wallet</p>
+        <p>Distributor wallets</p>
         <strong>{{ walletCurrency }} {{ walletDistributor | number:'1.2-2' }}</strong>
-        <span>Goods after the 3% fee, plus the delivery fee.</span>
+        <span>Still owed to distributors after their fees.</span>
+      </article>
+      <article class="wallet-card">
+        <p>Manufacturer wallets</p>
+        <strong>{{ walletCurrency }} {{ walletManufacturer | number:'1.2-2' }}</strong>
+        <span>Still owed to manufacturers after the commission.</span>
       </article>
       <article class="wallet-card wallet-total">
-        <p>MyDistro remains</p>
+        <p>MyDistro wallet</p>
         <strong>{{ walletCurrency }} {{ walletRemains | number:'1.2-2' }}</strong>
-        <span>The goods fee left after the distributor is paid.</span>
+        <span>Commission and fees already earned.</span>
       </article>
     </section>
+    <p *ngIf="walletHeld > 0" class="wallet-note">
+      {{ walletCurrency }} {{ walletHeld | number:'1.2-2' }} is still held until those customer deliveries are confirmed.
+    </p>
     <div class="toolbar">
       <div class="filters-row">
         <label>
