@@ -74,7 +74,9 @@ export class FinancialOperations implements OnInit {
   selectedJournal: JournalEntry | null = null;
   walletCollected = 0;
   walletDistributor = 0;
+  walletManufacturer = 0;
   walletRemains = 0;
+  walletHeld = 0;
   walletCurrency = 'KES';
 
   // Tab 3: Disputes & Refunds
@@ -617,12 +619,14 @@ export class FinancialOperations implements OnInit {
   }
 
   private loadWallet(): void {
-    this.service.getCustomerWallet().subscribe({
+    this.service.getPlatformWallet().subscribe({
       next: wallet => {
         this.walletCurrency = wallet.currency || 'KES';
         this.walletCollected = wallet.collected;
         this.walletDistributor = wallet.distributorPayable;
-        this.walletRemains = wallet.platformFee;
+        this.walletManufacturer = wallet.manufacturerPayable;
+        this.walletRemains = wallet.platformRevenue;
+        this.walletHeld = wallet.heldForDelivery;
         this.cdr.markForCheck();
       },
       error: () => this.loadWalletFromJournals()
@@ -703,14 +707,18 @@ export class FinancialOperations implements OnInit {
       return journal;
     }
     const debit = entries.find(line => line.direction === 'DEBIT');
-    const credit = entries.find(line => line.direction === 'CREDIT');
+    const credits = entries.filter(line => line.direction === 'CREDIT' && Number(line.amount) > 0);
+    const credit = credits[0];
     const amount = Number(journal.amount ?? debit?.amount ?? credit?.amount);
+    const creditAccount = credits.length > 1
+      ? [...new Set(credits.map(line => this.accountLabel(line)))].join(' and ')
+      : (journal.creditAccount || this.accountLabel(credit));
     return {
       ...journal,
       amount: Number.isFinite(amount) ? amount : 0,
       currency: journal.currency || 'KES',
       debitAccount: journal.debitAccount || this.accountLabel(debit),
-      creditAccount: journal.creditAccount || this.accountLabel(credit),
+      creditAccount,
       entryType: journal.entryType || this.entryLabel(journal.eventType),
       transactionReference: journal.transactionReference || journal.sourceType,
       entries

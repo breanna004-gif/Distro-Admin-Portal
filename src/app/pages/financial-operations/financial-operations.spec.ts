@@ -29,6 +29,7 @@ describe('FinancialOperations', () => {
     getJournals: ReturnType<typeof vi.fn>;
     getOrderAmounts: ReturnType<typeof vi.fn>;
     getCustomerWallet: ReturnType<typeof vi.fn>;
+    getPlatformWallet: ReturnType<typeof vi.fn>;
     getJournal: ReturnType<typeof vi.fn>;
     getDisputes: ReturnType<typeof vi.fn>;
     reviewDispute: ReturnType<typeof vi.fn>;
@@ -152,6 +153,14 @@ describe('FinancialOperations', () => {
       getJournals: vi.fn(() => of({ content: [mockJournal], totalElements: 1, totalPages: 1 })),
       getOrderAmounts: vi.fn(() => of([])),
       getCustomerWallet: vi.fn(() => of({ collected: 14, platformFee: 0.3, distributorPayable: 13.7, currency: 'KES' })),
+      getPlatformWallet: vi.fn(() => of({
+        collected: 1500105,
+        distributorPayable: 94.21,
+        manufacturerPayable: 1455000,
+        platformRevenue: 45004.79,
+        heldForDelivery: 6,
+        currency: 'KES'
+      })),
       getJournal: vi.fn(() => of(mockJournal)),
       getDisputes: vi.fn(() => of([mockDispute])),
       reviewDispute: vi.fn(() => of({ ...mockDispute, status: 'RESOLVED' })),
